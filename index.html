@@ -6,9 +6,6 @@
   <meta name="theme-color" content="#f7f7f7">
   <meta name="description" content="A peaceful, faith-centered space to plan goals, track milestones, and reflect on your journey.">
   <title>Rooted — Faithful Goal Blueprint</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Lora:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
@@ -42,7 +39,7 @@
       </header>
 
       <section class="scripture-banner" aria-label="Daily scripture encouragement">
-        <div class="banner-copy"><span class="eyebrow">SCRIPTURE FOR TODAY</span><p id="daily-scripture">Start with a quiet moment. Your daily encouragement will appear here.</p><span id="daily-reference"></span></div>
+        <div class="banner-copy"><span class="eyebrow">SCRIPTURE FOR TODAY</span><p id="daily-scripture">Add a scripture to an active goal.</p><span id="daily-reference"></span></div>
         <span class="banner-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.75h10a1 1 0 0 1 1 1V21l-6-4-6 4V5.75a1 1 0 0 1 1-1Z"></path></svg></span>
         <button class="banner-refresh" id="refresh-scripture" title="Show another scripture" aria-label="Show another scripture">↻</button>
         <div class="banner-sun" aria-hidden="true"></div>
@@ -50,7 +47,7 @@
 
       <section class="view-panel" id="dashboard-view">
         <div class="welcome-row">
-          <div><p class="eyebrow" id="today-label">YOUR INTENTION, MADE VISIBLE</p><h1>A life of purpose,<br><em>one step at a time.</em></h1><p class="welcome-subtitle">Make room for what matters. Stay rooted in why you began.</p></div>
+          <div><p class="eyebrow" id="today-label">YOUR INTENTION, MADE VISIBLE</p><h1>A life of purpose,<br><em>one step at a time.</em></h1></div>
           <div class="welcome-flower" aria-hidden="true">✳</div>
         </div>
         <div class="focus-tabs" role="tablist" aria-label="Goal timeframe">
@@ -61,20 +58,20 @@
         <div class="section-title-row"><div><p class="eyebrow" id="focus-eyebrow">YOUR MONTHLY FOCUS</p><h2 id="focus-title">Goals to grow into</h2></div><button class="text-button" id="view-all-goals">View all goals <span>→</span></button></div>
         <div id="dashboard-goals" class="goal-grid"></div>
         <section class="next-step-card" id="empty-invite">
-          <div class="next-step-icon">✦</div><div><h3>Begin with what’s on your heart.</h3><p>Give your intention a name, a next step, and a reason to keep showing up.</p></div>
+          <div class="next-step-icon">✦</div><div><h3>Begin with what’s on your heart.</h3></div>
           <button class="button button-outline" id="empty-add-goal">Create your first goal <span>→</span></button>
         </section>
       </section>
 
       <section class="view-panel hidden" id="calendar-view">
-        <div class="page-heading"><div><p class="eyebrow">MAKE SPACE FOR WHAT MATTERS</p><h1>Your calendar</h1><p>See your milestones and habits take shape over time.</p></div><button class="button button-primary" id="add-goal-calendar">＋ New goal</button></div>
+        <div class="page-heading"><div><h1>Your calendar</h1></div><button class="button button-primary" id="add-goal-calendar">＋ New goal</button></div>
         <div class="calendar-toolbar"><div class="calendar-switch"><button class="switch-button is-on" data-calendar-mode="month">Month</button><button class="switch-button" data-calendar-mode="year">Year</button></div><div class="calendar-controls"><button class="icon-button" id="calendar-prev" aria-label="Previous period">‹</button><strong id="calendar-title"></strong><button class="icon-button" id="calendar-next" aria-label="Next period">›</button><button class="text-button" id="calendar-today">Today</button></div></div>
         <div id="calendar-content"></div>
         <section class="date-agenda" id="date-agenda"><div class="agenda-heading"><div><p class="eyebrow">YOUR PLAN FOR</p><h2 id="agenda-date"></h2></div><span class="agenda-count" id="agenda-count"></span></div><div id="agenda-list"></div></section>
       </section>
 
       <section class="view-panel hidden" id="goals-view">
-        <div class="page-heading"><div><p class="eyebrow">EVERY INTENTION, IN ONE PLACE</p><h1>Your goals</h1><p>A gentle reminder of what you’re working toward.</p></div><button class="button button-primary" id="add-goal-list">＋ New goal</button></div>
+        <div class="page-heading"><div><h1>Your goals</h1></div><button class="button button-primary" id="add-goal-list">＋ New goal</button></div>
         <div class="filter-bar"><label class="search-box"><span>⌕</span><input id="goal-search" type="search" placeholder="Search goals or scripture..." aria-label="Search goals or scripture"></label><select id="filter-timeframe" aria-label="Filter by timeframe"><option value="all">All timeframes</option><option value="month">This month</option><option value="year">Upcoming year</option></select><select id="filter-status" aria-label="Filter by status"><option value="all">All statuses</option><option>Not Started</option><option>In Progress</option><option>Completed</option><option>Paused</option></select><select id="filter-where" aria-label="Filter by area"><option value="all">All areas</option></select></div>
         <div class="list-summary" id="list-summary"></div><div id="all-goals" class="goal-grid"></div>
       </section>

@@ -20,8 +20,8 @@
   --status-amber: #fbf0d9;
   --status-green: #e8f0e5;
   --shadow: 0 10px 28px rgba(32, 27, 24, .055);
-  --serif: "Lora", Georgia, serif;
-  --sans: "DM Sans", "Segoe UI", sans-serif;
+  --serif: Arial, Helvetica, sans-serif;
+  --sans: Arial, Helvetica, sans-serif;
 }
 
 :root[data-theme="dark"] {
@@ -141,7 +141,6 @@ body[data-view="calendar"] .scripture-banner, body[data-view="goals"] .scripture
 h1, h2, h3, p { overflow-wrap: anywhere; }
 .welcome-row h1, .page-heading h1 { margin: 0; color: var(--ink-strong); font-family: var(--serif); font-size: clamp(32px, 3.2vw, 43px); font-weight: 500; letter-spacing: -1.2px; line-height: 1.14; }
 .welcome-row h1 em { color: var(--accent); font-weight: 500; }
-.welcome-subtitle { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
 .welcome-flower { margin: 0 7% 0 0; color: rgba(104, 139, 115, .22); font-size: 88px; }
 .focus-tabs { display: flex; gap: 26px; margin-top: 21px; border-bottom: 1px solid var(--line); }
 .focus-tab { position: relative; display: inline-flex; align-items: baseline; gap: 9px; padding: 0 1px 13px; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 12px; }
@@ -385,7 +384,6 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
   .banner-refresh { width: 29px; height: 29px; flex: 0 0 auto; }
   .welcome-row { min-height: 139px; }
   .welcome-row h1 { font-size: 31px; }
-  .welcome-subtitle { max-width: 260px; font-size: 10px; line-height: 1.5; }
   .welcome-flower { font-size: 45px; }
   .focus-tabs { gap: 19px; }
   .focus-tab { gap: 5px; font-size: 10px; }

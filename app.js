@@ -116,8 +116,8 @@ function renderDailyScripture() {
     goal.status !== 'Completed' && String(goal.scripture || '').trim()
   );
   if (!scriptures.length) {
-    $('#daily-scripture').textContent = 'Add a scripture to an active goal and it will find a place here.';
-    $('#daily-reference').textContent = 'Your scripture focus will appear here';
+    $('#daily-scripture').textContent = 'Add a scripture to an active goal.';
+    $('#daily-reference').textContent = '';
     return;
   }
   const item = scriptures[state.scriptureOffset % scriptures.length];
@@ -212,7 +212,7 @@ function renderDashboard() {
   $('#dashboard-goals').innerHTML = goals.slice(0, 4).map(renderGoalCard).join('');
   $('#empty-invite').classList.toggle('hidden', state.goals.length !== 0);
   if (state.goals.length && !goals.length) {
-    $('#dashboard-goals').innerHTML = '<div class="empty-state"><span>✳</span><h3>No goals in this view just yet.</h3><p>Choose the other timeframe or create a goal for this one.</p></div>';
+    $('#dashboard-goals').innerHTML = '<div class="empty-state"><span>✳</span><h3>No goals in this view just yet.</h3><p>Create a goal for this timeframe.</p></div>';
   }
 }
 
@@ -242,7 +242,7 @@ function renderAllGoals() {
   $('#list-summary').textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}${query || timeframe !== 'all' || status !== 'all' || where !== 'all' ? ' match your filters' : ' in your blueprint'}`;
   $('#all-goals').innerHTML = goals.length
     ? goals.map(renderGoalCard).join('')
-    : '<div class="empty-state"><span>⌕</span><h3>Nothing found in this space.</h3><p>Try a different search or filter, or add a new goal.</p></div>';
+    : '<div class="empty-state"><span>⌕</span><h3>Nothing found in this space.</h3><p>Try another search or filter.</p></div>';
 }
 
 function renderMonthCalendar() {
