@@ -2,5 +2,33 @@ services:
   - type: web
     name: rooted-goal-blueprint
     runtime: static
-    buildCommand: npm run build
+    buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
+    envVars:
+      - key: API_BASE_URL
+        value: https://rooted-goal-blueprint-api.onrender.com
+  - type: web
+    name: rooted-goal-blueprint-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rooted-goals-db
+          property: connectionString
+      - key: CORS_ORIGINS
+        value: https://rooted-goal-blueprint.onrender.com,https://rooted-goal-blueprint-api.onrender.com
+
+databases:
+  - name: rooted-goals-db
+    databaseName: rooted
+    user: rooted_app
+    plan: free
+    ipAllowList: []

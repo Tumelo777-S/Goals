@@ -7,10 +7,29 @@
   <meta name="description" content="A peaceful, faith-centered space to plan goals, track milestones, and reflect on your journey.">
   <title>Rooted — Faithful Goal Blueprint</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="app-layout">
+  <section class="auth-view" id="auth-view" aria-labelledby="auth-heading">
+    <div class="auth-card">
+      <a class="brand auth-brand" href="#" aria-label="Rooted home"><span class="brand-mark">r.</span><span>rooted<span class="brand-period">.</span></span></a>
+      <p class="eyebrow">YOUR PRIVATE BLUEPRINT</p>
+      <h1 id="auth-heading">Sign in</h1>
+      <p class="auth-description" id="auth-description">Sign in to your account.</p>
+      <p class="auth-loading" id="auth-loading" role="status">Checking your account…</p>
+      <form id="auth-form" hidden>
+        <label class="field"><span>Email</span><input id="auth-email" type="email" autocomplete="username" required maxlength="254"></label>
+        <label class="field"><span>Password</span><input id="auth-password" type="password" autocomplete="current-password" required maxlength="72"></label>
+        <label class="legacy-import-option" id="legacy-import-option" hidden><input type="checkbox" id="legacy-import-checkbox"><span id="legacy-import-label"></span></label>
+        <button class="button button-primary" id="auth-submit" type="submit">Sign in</button>
+      </form>
+      <p class="auth-switchline" id="auth-switchline" hidden><button class="text-button" id="auth-switch" type="button">Create an account</button></p>
+      <p class="auth-feedback" id="auth-feedback" role="status" hidden></p>
+    </div>
+  </section>
+
+  <div class="app-layout" id="app-layout" hidden>
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#" aria-label="Rooted home"><span class="brand-mark">r.</span><span>rooted<span class="brand-period">.</span></span></a>
       <p class="side-label">YOUR BLUEPRINT</p>
@@ -20,7 +39,8 @@
         <button class="nav-item" data-view="goals"><span class="nav-icon">☷</span>All goals <span class="nav-count" id="goal-count">0</span></button>
       </nav>
       <div class="sidebar-bottom">
-        <div class="profile-chip"><span class="profile-avatar">✦</span><span><strong>Your journey</strong><small>One faithful step at a time</small></span></div>
+        <div class="profile-chip"><span class="profile-avatar">✦</span><span><strong id="account-email"></strong><small>Signed in</small></span></div>
+        <button class="text-button account-logout" id="logout-button" type="button">Sign out</button>
       </div>
     </aside>
 
@@ -37,6 +57,12 @@
           <button class="button button-primary top-add" id="add-goal-top"><span>＋</span> New goal</button>
         </div>
       </header>
+
+      <section class="legacy-import-banner" id="legacy-import-banner" hidden aria-labelledby="legacy-import-heading">
+        <div><strong id="legacy-import-heading">Goals saved in this browser</strong><p id="legacy-import-count"></p></div>
+        <button class="button button-primary" id="legacy-import-button" type="button">Import to this account</button>
+        <button class="text-button" id="legacy-import-dismiss" type="button">Not now</button>
+      </section>
 
       <section class="scripture-banner" aria-label="Daily scripture encouragement">
         <div class="banner-copy"><span class="eyebrow">SCRIPTURE FOR TODAY</span><p id="daily-scripture">Add a scripture to an active goal.</p><span id="daily-reference"></span></div>
@@ -76,7 +102,7 @@
         <div class="list-summary" id="list-summary"></div><div id="all-goals" class="goal-grid"></div>
       </section>
 
-      <footer class="app-footer"><span>Rooted in purpose, growing in grace.</span><span>Your goals stay private on this device.</span></footer>
+      <footer class="app-footer"><span>Rooted in purpose, growing in grace.</span><span>Your goals are private to your account.</span></footer>
     </main>
   </div>
   <nav class="mobile-bottom-nav" aria-label="Quick navigation">

@@ -1,0 +1,389 @@
+require('dotenv').config();
+
+const { randomUUID } = require('node:crypto');
+const path = require('node:path');
+const bcrypt = require('bcryptjs');
+const connectPgSimple = require('connect-pg-simple');
+const cors = require('cors');
+const express = require('express');
+const { rateLimit } = require('express-rate-limit');
+const session = require('express-session');
+const helmet = require('helmet');
+const { Pool } = require('pg');
+const { z } = require('zod');
+
+const SESSION_COOKIE = 'rooted.sid';
+const DIST_DIR = path.join(__dirname, 'dist');
+const statuses = ['Not Started', 'In Progress', 'Completed', 'Paused'];
+const frequencies = ['once', 'daily', 'weekly', 'monthly'];
+
+function isValidDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
+}
+
+const stepSchema = z.object({
+  text: z.string().trim().min(1).max(120),
+  month: z.number().int().min(0).max(11).nullable().default(null),
+  done: z.boolean().default(false)
+}).strict();
+
+const goalSchema = z.object({
+  id: z.string().min(1).max(128),
+  title: z.string().trim().min(1).max(100),
+  timeframe: z.enum(['month', 'year']),
+  quarter: z.enum(['', 'Q1', 'Q2', 'Q3', 'Q4']).default(''),
+  what: z.string().max(4000).default(''),
+  date: z.string().refine(isValidDate, 'must be a valid YYYY-MM-DD date'),
+  frequency: z.enum(frequencies),
+  why: z.string().max(4000).default(''),
+  where: z.string().max(120).default(''),
+  scripture: z.string().max(8000).default(''),
+  status: z.enum(statuses),
+  progress: z.number().int().min(0).max(100).default(0),
+  steps: z.array(stepSchema).max(200).default([]),
+  reflection: z.string().max(8000).default('')
+}).strict();
+
+const goalsSchema = z.object({
+  goals: z.array(goalSchema).max(500)
+}).strict();
+
+const emailSchema = z.string().trim().toLowerCase().email().max(254);
+const passwordSchema = z.string().min(12).max(72);
+const registerSchema = z.object({
+  email: emailSchema,
+  password: passwordSchema,
+  importGoals: z.array(goalSchema).max(500).optional()
+}).strict();
+const loginSchema = z.object({
+  email: emailSchema,
+  password: passwordSchema
+}).strict();
+
+function validationMessage(error) {
+  const issue = error.issues[0];
+  return `${issue.path.join('.') || 'Request'} ${issue.message}.`;
+}
+
+async function initializeDatabase(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS rooted_users (
+      id UUID PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS rooted_goals (
+      user_id UUID NOT NULL REFERENCES rooted_users(id) ON DELETE CASCADE,
+      goal_id TEXT NOT NULL,
+      goal_data JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (user_id, goal_id)
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS rooted_sessions (
+      sid VARCHAR NOT NULL PRIMARY KEY,
+      sess TEXT NOT NULL,
+      expire TIMESTAMP(6) NOT NULL
+    )
+  `);
+  await pool.query('CREATE INDEX IF NOT EXISTS rooted_sessions_expire_idx ON rooted_sessions (expire)');
+}
+
+async function insertGoals(client, userId, goals) {
+  for (const goal of goals) {
+    await client.query(
+      'INSERT INTO rooted_goals (user_id, goal_id, goal_data) VALUES ($1, $2, $3::jsonb)',
+      [userId, goal.id, JSON.stringify(goal)]
+    );
+  }
+}
+
+function parseAllowedOrigins(value) {
+  return new Set(String(value || '').split(',').map((origin) => origin.trim()).filter(Boolean));
+}
+
+function sameOrigin(allowedOrigins) {
+  return (req, res, next) => {
+    if (!allowedOrigins.has(req.get('origin'))) {
+      return res.status(403).json({ error: 'Request origin could not be verified.' });
+    }
+    next();
+  };
+}
+
+function asyncRoute(handler) {
+  return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+}
+
+function createApp(pool, options = {}) {
+  const app = express();
+  const isProduction = options.isProduction ?? process.env.NODE_ENV === 'production';
+  const secret = options.sessionSecret || process.env.SESSION_SECRET;
+  const allowedOrigins = options.allowedOrigins instanceof Set
+    ? options.allowedOrigins
+    : parseAllowedOrigins(options.allowedOrigins || process.env.CORS_ORIGINS);
+  if (!secret && isProduction) throw new Error('SESSION_SECRET must be configured in production.');
+  if (isProduction && !allowedOrigins.size) throw new Error('CORS_ORIGINS must be configured in production.');
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', isProduction ? 1 : false);
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:'],
+        fontSrc: ["'self'"],
+        connectSrc: ["'self'", ...allowedOrigins],
+        formAction: ["'self'"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"]
+      }
+    }
+  }));
+  app.use(cors({
+    origin(origin, callback) {
+      callback(null, Boolean(origin && allowedOrigins.has(origin)));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'OPTIONS'],
+    allowedHeaders: ['Content-Type']
+  }));
+  app.use(express.json({ limit: '2mb' }));
+
+  const PgStore = connectPgSimple(session);
+  const sessionStore = options.sessionStore || new PgStore({
+    pool,
+    tableName: 'rooted_sessions',
+    createTableIfMissing: false
+  });
+  app.locals.sessionStore = sessionStore;
+  app.use(session({
+    name: SESSION_COOKIE,
+    store: sessionStore,
+    secret: secret || 'local-development-only-secret',
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: isProduction ? 'none' : 'lax',
+      maxAge: 14 * 24 * 60 * 60 * 1000,
+      path: '/'
+    }
+  }));
+
+  const registerLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 5,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: 'Too many account attempts. Try again later.' })
+  });
+  const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: 'Too many sign-in attempts. Try again later.' })
+  });
+  const verifyOrigin = sameOrigin(allowedOrigins);
+
+  function requireUser(req, res, next) {
+    if (!req.session.userId || !req.session.email) {
+      return res.status(401).json({ error: 'Please sign in to continue.' });
+    }
+    next();
+  }
+
+  function establishSession(req, user) {
+    return new Promise((resolve, reject) => {
+      req.session.regenerate((error) => {
+        if (error) return reject(error);
+        req.session.userId = user.id;
+        req.session.email = user.email;
+        req.session.save((saveError) => saveError ? reject(saveError) : resolve());
+      });
+    });
+  }
+
+  app.get('/api/health', asyncRoute(async (_req, res) => {
+    await pool.query('SELECT 1');
+    res.json({ status: 'ok' });
+  }));
+
+  app.get('/api/auth/session', (req, res) => {
+    if (!req.session.userId || !req.session.email) {
+      return res.status(401).json({ error: 'Not signed in.' });
+    }
+    res.json({ user: { email: req.session.email } });
+  });
+
+  app.post('/api/auth/register', verifyOrigin, registerLimiter, asyncRoute(async (req, res) => {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: validationMessage(parsed.error) });
+    if (Buffer.byteLength(parsed.data.password, 'utf8') > 72) {
+      return res.status(400).json({ error: 'Password must be no more than 72 bytes.' });
+    }
+
+    const goals = parsed.data.importGoals || [];
+    const user = {
+      id: randomUUID(),
+      email: parsed.data.email,
+      passwordHash: await bcrypt.hash(parsed.data.password, 12)
+    };
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        'INSERT INTO rooted_users (id, email, password_hash) VALUES ($1, $2, $3)',
+        [user.id, user.email, user.passwordHash]
+      );
+      await insertGoals(client, user.id, goals);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      if (error.code === '23505') {
+        return res.status(409).json({ error: 'An account with that email already exists.' });
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    await establishSession(req, user);
+    res.status(201).json({ user: { email: user.email }, importedCount: goals.length });
+  }));
+
+  app.post('/api/auth/login', verifyOrigin, loginLimiter, asyncRoute(async (req, res) => {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: validationMessage(parsed.error) });
+    if (Buffer.byteLength(parsed.data.password, 'utf8') > 72) {
+      return res.status(400).json({ error: 'Invalid email or password.' });
+    }
+
+    const result = await pool.query(
+      'SELECT id, email, password_hash FROM rooted_users WHERE email = $1',
+      [parsed.data.email]
+    );
+    const user = result.rows[0];
+    const passwordMatches = user
+      ? await bcrypt.compare(parsed.data.password, user.password_hash)
+      : false;
+    if (!passwordMatches) return res.status(401).json({ error: 'Invalid email or password.' });
+
+    await establishSession(req, user);
+    res.json({ user: { email: user.email } });
+  }));
+
+  app.post('/api/auth/logout', verifyOrigin, (req, res, next) => {
+    req.session.destroy((error) => {
+      if (error) return next(error);
+      res.clearCookie(SESSION_COOKIE, {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: isProduction ? 'none' : 'lax',
+        path: '/'
+      });
+      res.status(204).end();
+    });
+  });
+
+  app.get('/api/goals', requireUser, asyncRoute(async (req, res) => {
+    const result = await pool.query(
+      'SELECT goal_data FROM rooted_goals WHERE user_id = $1 ORDER BY goal_data->>\'date\', goal_id',
+      [req.session.userId]
+    );
+    res.json({ goals: result.rows.map((row) => row.goal_data) });
+  }));
+
+  app.put('/api/goals', verifyOrigin, requireUser, asyncRoute(async (req, res) => {
+    const parsed = goalsSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: validationMessage(parsed.error) });
+    const ids = parsed.data.goals.map((goal) => goal.id);
+    if (new Set(ids).size !== ids.length) {
+      return res.status(400).json({ error: 'Goal IDs must be unique.' });
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('DELETE FROM rooted_goals WHERE user_id = $1', [req.session.userId]);
+      await insertGoals(client, req.session.userId, parsed.data.goals);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    res.json({ saved: parsed.data.goals.length });
+  }));
+
+  app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found.' }));
+  app.use(express.static(DIST_DIR, { index: 'index.html', maxAge: '1h' }));
+  app.use((req, res) => {
+    if (req.method === 'GET' && !path.extname(req.path)) {
+      return res.sendFile(path.join(DIST_DIR, 'index.html'));
+    }
+    res.status(404).send('Not found.');
+  });
+  app.use((error, _req, res, next) => {
+    console.error('Request failed:', error);
+    if (res.headersSent) return next(error);
+    res.status(500).json({ error: 'The request could not be completed. Please try again.' });
+  });
+
+  return app;
+}
+
+async function startServer() {
+  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must be configured.');
+  if (!process.env.SESSION_SECRET && process.env.NODE_ENV === 'production') {
+    throw new Error('SESSION_SECRET must be configured in production.');
+  }
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    max: 5,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000
+  });
+  pool.on('error', (error) => console.error('Unexpected PostgreSQL pool error:', error));
+  await initializeDatabase(pool);
+  const app = createApp(pool);
+  const server = app.listen(Number(process.env.PORT) || 3000, '0.0.0.0', () => {
+    console.log('Rooted server is ready.');
+  });
+
+  const shutdown = () => {
+    server.close(async () => {
+      try {
+        await app.locals.sessionStore.close?.();
+      } finally {
+        await pool.end();
+        process.exit(0);
+      }
+    });
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+}
+
+if (require.main === module) {
+  startServer().catch((error) => {
+    console.error('Could not start Rooted:', error);
+    process.exit(1);
+  });
+}
+
+module.exports = { createApp, initializeDatabase, isValidDate };

@@ -1,8 +1,15 @@
 const STORAGE_KEY = 'rooted-goals-v1';
 const THEME_KEY = 'rooted-theme-v1';
+const configuredApiOrigin = window.ROOTED_API_BASE
+  || (window.location.hostname === 'rooted-goal-blueprint.onrender.com'
+    ? 'https://rooted-goal-blueprint-api.onrender.com'
+    : '');
+const API_BASE_URL = String(configuredApiOrigin).replace(/\/$/, '');
 const validTimeframes = ['month', 'year'];
 const validStatuses = ['Not Started', 'In Progress', 'Completed', 'Paused'];
 const validFrequencies = ['once', 'daily', 'weekly', 'monthly'];
+let authMode = 'login';
+let goalSaveQueue = Promise.resolve();
 const state = {
   goals: [],
   view: 'dashboard',
@@ -49,28 +56,57 @@ function showToast(message) {
   toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), 3600);
 }
 
-function loadGoals() {
+function readLegacyGoals() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (!saved) return [];
+  const parsed = JSON.parse(saved);
+  if (!Array.isArray(parsed)) throw new Error('Saved goals are not a list.');
+  return parsed;
+}
+
+async function apiRequest(url, options = {}) {
+  const headers = { Accept: 'application/json', ...options.headers };
+  if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  const response = await fetch(`${API_BASE_URL}${url}`, { credentials: 'include', ...options, headers });
+  let result = {};
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return [];
-    const parsed = JSON.parse(saved);
-    if (!Array.isArray(parsed)) throw new Error('Saved goals are not a list.');
-    return parsed;
-  } catch (error) {
-    console.error('Could not read saved goals:', error);
-    window.setTimeout(() => showToast('Saved data could not be read. Your new goals will still work in this session.'), 0);
-    return [];
+    result = await response.json();
+  } catch {
+    result = {};
   }
+  if (!response.ok) {
+    const error = new Error(result.error || `Request failed (${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
+  return result;
 }
 
 function persistGoals() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.goals));
-    return true;
-  } catch (error) {
+  const snapshot = JSON.stringify(state.goals);
+  const operation = goalSaveQueue.then(() => apiRequest('/api/goals', {
+    method: 'PUT',
+    body: JSON.stringify({ goals: JSON.parse(snapshot) })
+  }));
+  goalSaveQueue = operation.catch(() => undefined);
+  return operation.then(() => true, (error) => {
     console.error('Could not save goals:', error);
-    showToast('Your browser could not save this change. Please check local storage settings.');
+    if (error.status === 401) {
+      state.goals = [];
+      render();
+      showAuthScreen('Your session expired. Sign in again; the last change was not saved.');
+    } else {
+      showToast('Could not save your goals. Check your connection and try again.');
+    }
     return false;
+  });
+}
+
+function clearLegacyGoals() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch (error) {
+    console.error('Could not clear migrated browser data:', error);
   }
 }
 
@@ -364,7 +400,7 @@ function createId() {
   return window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-function saveGoalFromForm(event) {
+async function saveGoalFromForm(event) {
   event.preventDefault();
   if (!$('#goal-form').reportValidity()) return;
   const id = $('#goal-id').value;
@@ -387,34 +423,39 @@ function saveGoalFromForm(event) {
   };
   if (previous) state.goals = state.goals.map((item) => item.id === id ? goal : item);
   else state.goals.push(goal);
-  const saved = persistGoals();
+  const saved = await persistGoals();
+  if (!saved) {
+    if (!id) $('#goal-id').value = goal.id;
+    render();
+    return;
+  }
   goalDialog.close();
   render();
-  if (saved) showToast(previous ? 'Your goal has been updated.' : 'A new intention has been added.');
+  showToast(previous ? 'Your goal has been updated.' : 'A new intention has been added.');
 }
 
-function updateStep(id, index, done) {
+async function updateStep(id, index, done) {
   const goal = findGoal(id);
   if (!goal || !goal.steps?.[index]) return;
   goal.steps[index].done = done;
-  persistGoals();
+  await persistGoals();
   render();
 }
 
-function duplicateGoal(id) {
+async function duplicateGoal(id) {
   const goal = findGoal(id);
   if (!goal) return;
   state.goals.push({ ...goal, id: createId(), title: `${goal.title} (copy)`, steps: (goal.steps || []).map((step) => ({ ...step })), status: 'Not Started', progress: 0, reflection: '' });
-  const saved = persistGoals();
+  const saved = await persistGoals();
   render();
   if (saved) showToast('Goal duplicated. Make it your own.');
 }
 
-function deleteGoal(id) {
+async function deleteGoal(id) {
   const goal = findGoal(id);
   if (!goal || !window.confirm(`Delete “${goal.title}”? This cannot be undone.`)) return;
   state.goals = state.goals.filter((item) => item.id !== id);
-  const saved = persistGoals();
+  const saved = await persistGoals();
   render();
   if (saved) showToast('Goal deleted.');
 }
@@ -462,7 +503,7 @@ function parseCSV(text) {
 
 function validateImportedGoals(records) {
   if (!Array.isArray(records) || !records.length) throw new Error('The backup does not contain any goals.');
-  return records.map((item, index) => {
+  const imported = records.map((item, index) => {
     if (!item || typeof item !== 'object' || typeof item.title !== 'string' || !item.title.trim()) {
       throw new Error(`Goal ${index + 1} needs a title.`);
     }
@@ -496,6 +537,10 @@ function validateImportedGoals(records) {
       reflection: typeof item.reflection === 'string' ? item.reflection : ''
     };
   });
+  if (new Set(imported.map((goal) => goal.id)).size !== imported.length) {
+    throw new Error('The backup contains duplicate goal IDs.');
+  }
+  return imported;
 }
 
 function csvEscape(value) {
@@ -529,14 +574,14 @@ function exportGoals(format) {
 
 function importGoals(file) {
   const reader = new FileReader();
-  reader.addEventListener('load', () => {
+  reader.addEventListener('load', async () => {
     try {
       const content = String(reader.result || '');
       const records = file.name.toLowerCase().endsWith('.csv') ? parseCSV(content) : JSON.parse(content);
       const imported = validateImportedGoals(records);
       if (!window.confirm(`Replace your ${state.goals.length} current goal${state.goals.length === 1 ? '' : 's'} with ${imported.length} imported goal${imported.length === 1 ? '' : 's'}?`)) return;
       state.goals = imported;
-      const saved = persistGoals();
+      const saved = await persistGoals();
       render();
       if (saved) showToast(`${imported.length} goal${imported.length === 1 ? '' : 's'} imported successfully.`);
     } catch (error) {
@@ -560,18 +605,173 @@ function changeView(view) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function completeGoal(id) {
+async function completeGoal(id) {
   const goal = findGoal(id);
   if (!goal) return;
   goal.status = 'Completed';
   goal.progress = 100;
   if (Array.isArray(goal.steps)) goal.steps = goal.steps.map((step) => ({ ...step, done: true }));
-  const saved = persistGoals();
+  const saved = await persistGoals();
   render();
   if (saved) showToast('Goal marked complete.');
 }
 
+function setAuthFeedback(message, success = false) {
+  const feedback = $('#auth-feedback');
+  feedback.textContent = message;
+  feedback.classList.toggle('is-success', success);
+  feedback.hidden = !message;
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const registering = mode === 'register';
+  $('#auth-heading').textContent = registering ? 'Create account' : 'Sign in';
+  $('#auth-description').textContent = registering
+    ? 'Create an account. Passwords must be at least 12 characters.'
+    : 'Sign in to your account.';
+  $('#auth-submit').textContent = registering ? 'Create account' : 'Sign in';
+  $('#auth-switch').textContent = registering ? 'Already have an account? Sign in' : 'Create an account';
+  $('#auth-password').autocomplete = registering ? 'new-password' : 'current-password';
+  $('#auth-password').minLength = registering ? 12 : 0;
+  $('#auth-form').reset();
+  $('#legacy-import-option').hidden = true;
+  if (registering) {
+    try {
+      const count = readLegacyGoals().length;
+      if (count) {
+        $('#legacy-import-label').textContent = `Import ${count} goal${count === 1 ? '' : 's'} saved in this browser`;
+        $('#legacy-import-option').hidden = false;
+      }
+    } catch (error) {
+      console.error('Could not read browser goals:', error);
+    }
+  }
+  setAuthFeedback('');
+}
+
+function showAuthScreen(message = '', success = false) {
+  $('#app-layout').hidden = true;
+  $('#auth-view').hidden = false;
+  $('#auth-loading').hidden = true;
+  $('#auth-form').hidden = false;
+  $('#auth-switchline').hidden = false;
+  setAuthFeedback(message, success);
+}
+
+async function enterApp(user) {
+  const result = await apiRequest('/api/goals');
+  if (!Array.isArray(result.goals)) throw new Error('The saved goals could not be loaded.');
+  state.goals = result.goals;
+  $('#account-email').textContent = user.email;
+  $('#auth-view').hidden = true;
+  $('#app-layout').hidden = false;
+  render();
+
+  const banner = $('#legacy-import-banner');
+  try {
+    const legacyGoals = readLegacyGoals();
+    banner.hidden = legacyGoals.length === 0;
+    if (!banner.hidden) {
+      $('#legacy-import-count').textContent = `${legacyGoals.length} goal${legacyGoals.length === 1 ? '' : 's'} saved in this browser.`;
+    }
+  } catch (error) {
+    console.error('Could not read browser goals:', error);
+    banner.hidden = true;
+  }
+}
+
+async function handleAuthSubmit(event) {
+  event.preventDefault();
+  const submit = $('#auth-submit');
+  const body = {
+    email: $('#auth-email').value.trim(),
+    password: $('#auth-password').value
+  };
+  let importExistingGoals = false;
+  if (authMode === 'register' && $('#legacy-import-checkbox').checked) {
+    try {
+      body.importGoals = validateImportedGoals(readLegacyGoals());
+      importExistingGoals = body.importGoals.length > 0;
+    } catch (error) {
+      setAuthFeedback(error.message);
+      return;
+    }
+  }
+
+  submit.disabled = true;
+  setAuthFeedback('');
+  try {
+    const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+    const result = await apiRequest(endpoint, { method: 'POST', body: JSON.stringify(body) });
+    if (importExistingGoals && result.importedCount === body.importGoals.length) clearLegacyGoals();
+    $('#auth-password').value = '';
+    await enterApp(result.user);
+  } catch (error) {
+    console.error('Could not authenticate:', error);
+    setAuthFeedback(error.message || 'Could not reach your account. Try again.');
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function importLegacyGoals() {
+  try {
+    const imported = validateImportedGoals(readLegacyGoals());
+    if (state.goals.length + imported.length > 500) {
+      throw new Error('This account can store up to 500 goals.');
+    }
+    if (!window.confirm(`Add ${imported.length} browser goal${imported.length === 1 ? '' : 's'} to this account?`)) return;
+    const ids = new Set(state.goals.map((goal) => goal.id));
+    const additions = imported.map((goal) => {
+      const id = ids.has(goal.id) ? createId() : goal.id;
+      ids.add(id);
+      return { ...goal, id };
+    });
+    state.goals = [...state.goals, ...additions];
+    const saved = await persistGoals();
+    if (!saved) {
+      state.goals = [];
+      render();
+      return;
+    }
+    clearLegacyGoals();
+    $('#legacy-import-banner').hidden = true;
+    render();
+    showToast(`${imported.length} goal${imported.length === 1 ? '' : 's'} imported.`);
+  } catch (error) {
+    console.error('Could not import browser goals:', error);
+    showToast(error.message || 'Browser goals could not be imported.');
+  }
+}
+
+async function signOut() {
+  const button = $('#logout-button');
+  button.disabled = true;
+  try {
+    await apiRequest('/api/auth/logout', { method: 'POST', body: '{}' });
+    state.goals = [];
+    $('#legacy-import-banner').hidden = true;
+    render();
+    setAuthMode('login');
+    showAuthScreen('You have signed out.', true);
+  } catch (error) {
+    console.error('Could not sign out:', error);
+    showToast('Could not sign out. Check your connection and try again.');
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function bindEvents() {
+  $('#auth-form').addEventListener('submit', handleAuthSubmit);
+  $('#auth-switch').addEventListener('click', () => setAuthMode(authMode === 'login' ? 'register' : 'login'));
+  $('#logout-button').addEventListener('click', signOut);
+  $('#legacy-import-button').addEventListener('click', importLegacyGoals);
+  $('#legacy-import-dismiss').addEventListener('click', () => {
+    $('#legacy-import-banner').hidden = true;
+  });
+
   $$('.nav-item[data-view]').forEach((item) => item.addEventListener('click', () => changeView(item.dataset.view)));
   $$('.mobile-nav-button').forEach((item) => item.addEventListener('click', () => {
     if (item.dataset.focus) state.focus = item.dataset.focus;
@@ -630,7 +830,7 @@ function bindEvents() {
       updateStep(event.target.dataset.id, Number(event.target.dataset.step), event.target.checked);
     }
   });
-  document.addEventListener('submit', (event) => {
+  document.addEventListener('submit', async (event) => {
     const form = event.target.closest('.subtask-form');
     if (!form) return;
     event.preventDefault();
@@ -641,19 +841,19 @@ function bindEvents() {
     if (!goal) return;
     if (!Array.isArray(goal.steps)) goal.steps = [];
     goal.steps.push({ text, month: Number($('select', form).value), done: false });
-    const saved = persistGoals();
+    const saved = await persistGoals();
     render();
     if (saved) showToast('Action step added.');
   });
 
   $$('.reflection-close').forEach((button) => button.addEventListener('click', () => reflectionDialog.close()));
-  $('#reflection-form').addEventListener('submit', (event) => {
+  $('#reflection-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const goal = findGoal(event.currentTarget.dataset.goalId);
     if (goal) {
       goal.reflection = $('#reflection-text').value.trim();
-      const saved = persistGoals();
-      reflectionDialog.close();
+      const saved = await persistGoals();
+      if (saved) reflectionDialog.close();
       render();
       if (saved) showToast('Reflection saved.');
     }
@@ -760,8 +960,7 @@ function toggleTheme() {
   }
 }
 
-function initialize() {
-  state.goals = loadGoals();
+async function initialize() {
   let theme = 'light';
   try {
     const savedTheme = localStorage.getItem(THEME_KEY);
@@ -771,8 +970,20 @@ function initialize() {
   }
   applyTheme(theme);
   $('#today-label').textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date()).toUpperCase();
+  setAuthMode('login');
   bindEvents();
-  render();
+  try {
+    const result = await apiRequest('/api/auth/session');
+    await enterApp(result.user);
+  } catch (error) {
+    if (error.status === 401) {
+      showAuthScreen();
+    } else {
+      showAuthScreen(error.status
+        ? error.message
+        : 'Could not reach the server. Check your connection and try again.');
+    }
+  }
 }
 
 initialize();
