@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f5f0">
+  <meta name="theme-color" content="#f7f7f7">
   <meta name="description" content="A peaceful, faith-centered space to plan goals, track milestones, and reflect on your journey.">
   <title>Rooted — Faithful Goal Blueprint</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Lora:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
@@ -22,13 +22,7 @@
         <button class="nav-item" data-view="calendar"><span class="nav-icon">▦</span>Calendar</button>
         <button class="nav-item" data-view="goals"><span class="nav-icon">☷</span>All goals <span class="nav-count" id="goal-count">0</span></button>
       </nav>
-      <div class="sidebar-verse">
-        <span class="verse-ornament">✳</span>
-        <p>“Commit to the Lord whatever you do, and he will establish your plans.”</p>
-        <span class="verse-reference">PROVERBS 16:3</span>
-      </div>
       <div class="sidebar-bottom">
-        <button class="nav-item" id="theme-toggle"><span class="nav-icon" id="theme-icon">☾</span><span id="theme-label">Dark appearance</span></button>
         <div class="profile-chip"><span class="profile-avatar">✦</span><span><strong>Your journey</strong><small>One faithful step at a time</small></span></div>
       </div>
     </aside>
@@ -38,6 +32,7 @@
         <button class="mobile-brand" id="mobile-menu" aria-label="Open navigation">r.</button>
         <div class="breadcrumbs">MY SPACE <span>/</span> <strong id="breadcrumb-current">OVERVIEW</strong></div>
         <div class="topbar-actions">
+          <button class="icon-button theme-toggle" id="theme-toggle" title="Switch color theme" aria-label="Switch color theme">◐</button>
           <div class="export-wrap"><button class="icon-button" id="export-button" title="Export backup" aria-label="Export backup" aria-expanded="false">↥</button><div class="export-menu hidden" id="export-menu"><button id="export-json">Download JSON</button><button id="export-csv">Download CSV</button></div></div>
           <button class="icon-button" id="import-button" title="Import backup" aria-label="Import backup">↧</button>
           <button class="icon-button" id="print-button" title="Print blueprint or save as PDF" aria-label="Print blueprint or save as PDF">▤</button>
@@ -47,10 +42,10 @@
       </header>
 
       <section class="scripture-banner" aria-label="Daily scripture encouragement">
-        <div class="banner-icon">✳</div>
-        <div class="banner-copy"><span class="eyebrow">A WORD FOR YOUR WALK</span><p id="daily-scripture">Start with a quiet moment. Your daily encouragement will appear here.</p><span id="daily-reference"></span></div>
+        <div class="banner-copy"><span class="eyebrow">SCRIPTURE FOR TODAY</span><p id="daily-scripture">Start with a quiet moment. Your daily encouragement will appear here.</p><span id="daily-reference"></span></div>
+        <span class="banner-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.75h10a1 1 0 0 1 1 1V21l-6-4-6 4V5.75a1 1 0 0 1 1-1Z"></path></svg></span>
         <button class="banner-refresh" id="refresh-scripture" title="Show another scripture" aria-label="Show another scripture">↻</button>
-        <div class="banner-decoration" aria-hidden="true">“</div>
+        <div class="banner-sun" aria-hidden="true"></div>
       </section>
 
       <section class="view-panel" id="dashboard-view">
@@ -87,6 +82,11 @@
       <footer class="app-footer"><span>Rooted in purpose, growing in grace.</span><span>Your goals stay private on this device.</span></footer>
     </main>
   </div>
+  <nav class="mobile-bottom-nav" aria-label="Quick navigation">
+    <button class="mobile-nav-button is-active" data-view="dashboard" data-focus="month"><span>◷</span><small>Month</small></button>
+    <button class="mobile-nav-button" data-view="dashboard" data-focus="year"><span>▤</span><small>Year</small></button>
+    <button class="mobile-nav-button" data-view="calendar"><span>▦</span><small>Calendar</small></button>
+  </nav>
 
   <dialog class="goal-dialog" id="goal-dialog" aria-labelledby="dialog-title">
     <form id="goal-form" method="dialog">

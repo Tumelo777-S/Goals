@@ -117,12 +117,12 @@ function renderDailyScripture() {
   );
   if (!scriptures.length) {
     $('#daily-scripture').textContent = 'Add a scripture to an active goal and it will find a place here.';
-    $('#daily-reference').textContent = 'A LITTLE ENCOURAGEMENT, ROOTED IN YOUR OWN WORDS';
+    $('#daily-reference').textContent = 'Your scripture focus will appear here';
     return;
   }
   const item = scriptures[state.scriptureOffset % scriptures.length];
   $('#daily-scripture').textContent = item.scripture;
-  $('#daily-reference').textContent = `${item.title} · YOUR BLUEPRINT`;
+  $('#daily-reference').textContent = item.title;
 }
 
 function renderStats() {
@@ -136,7 +136,6 @@ function renderStats() {
   const deadlineCount = goals.filter((goal) =>
     goal.date && goal.date >= today && goal.date <= dateKey(nextWeek) && goal.status !== 'Completed'
   ).length;
-  const finished = goals.filter((goal) => goal.status === 'Completed').length;
   const stats = [
     { label: 'GOALS IN VIEW', value: goals.length, detail: state.focus === 'month' ? 'This month' : 'This year', icon: '✳', color: 'sage' },
     { label: 'AVERAGE PROGRESS', value: `${average}%`, detail: `Across ${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`, icon: '↗', color: 'peach' },
@@ -173,18 +172,19 @@ function renderGoalCard(goal) {
             </label>`).join('')}
         </div>`).join('')}
     </div>` : '';
-  const scripture = goal.scripture ? `<p class="goal-scripture">“${escapeHTML(goal.scripture)}”</p>` : '';
+  const scripture = goal.scripture ? `<p class="goal-scripture"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.75h10a1 1 0 0 1 1 1V21l-6-4-6 4V5.75a1 1 0 0 1 1-1Z"></path></svg></span>“${escapeHTML(goal.scripture)}”</p>` : '';
   return `<article class="goal-card">
-    <div class="goal-card-top"><span class="goal-tag ${goal.timeframe === 'year' ? 'tag-year' : 'tag-month'}">${goal.timeframe === 'year' ? 'YEARLY' : 'THIS MONTH'}${goal.quarter ? ` · ${escapeHTML(goal.quarter)}` : ''}</span><button class="more-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="Goal actions">···</button></div>
+    <div class="goal-card-top"><div class="goal-card-tags">${goal.where ? `<span class="where-tag">${escapeHTML(goal.where)}</span>` : ''}<span class="goal-tag ${goal.timeframe === 'year' ? 'tag-year' : 'tag-month'}">${goal.timeframe === 'year' ? 'YEARLY' : 'THIS MONTH'}${goal.quarter ? ` · ${escapeHTML(goal.quarter)}` : ''}</span></div><div class="goal-card-tools"><span class="goal-date">${goal.date ? `◷ ${escapeHTML(new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dateFromKey(goal.date)))}` : 'No date'}</span><span class="progress-ring" style="--progress:${progress * 3.6}deg" role="img" aria-label="${progress}% complete"><span>${progress}</span></span><button class="more-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="Goal actions">···</button></div></div>
     <button class="goal-title-button" data-action="edit" data-id="${escapeHTML(goal.id)}"><h3>${escapeHTML(goal.title)}</h3></button>
-    <p class="goal-what">${escapeHTML(goal.what || 'A meaningful intention, taking shape one step at a time.')}</p>
-    <div class="goal-meta"><span>◷ ${goal.date ? escapeHTML(new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dateFromKey(goal.date))) : 'No date set'}</span>${goal.where ? `<span>⌖ ${escapeHTML(goal.where)}</span>` : ''}</div>
-    <div class="progress-label"><span>Progress</span><strong>${progress}%</strong></div><div class="progress-track"><span style="width:${progress}%"></span></div>
+    ${goal.what ? `<p class="goal-what">${escapeHTML(goal.what)}</p>` : ''}
+    ${goal.why ? `<p class="goal-why">${escapeHTML(goal.why)}</p>` : ''}
+    <div class="progress-track" role="progressbar" aria-label="Goal progress" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress}%"></span></div>
     ${steps.length ? stepMarkup : ''}
     ${scripture}
     <div class="goal-card-footer"><span class="status-pill status-${statusClass(goal.status)}">${escapeHTML(goal.status || 'Not Started')}</span><div class="card-actions">
       <button data-action="steps" data-id="${escapeHTML(goal.id)}" title="Add action step">＋ Step</button>
       <button data-action="reflect" data-id="${escapeHTML(goal.id)}" title="Add reflection">✎ Reflect</button>
+      ${goal.status !== 'Completed' ? `<button data-action="complete" data-id="${escapeHTML(goal.id)}" title="Mark complete">✓ Complete</button>` : ''}
     </div></div>
     <form class="subtask-form hidden" data-goal-id="${escapeHTML(goal.id)}"><input maxlength="120" aria-label="New action step" placeholder="One small next step..."><select aria-label="Month for action step">${Array.from({ length: 12 }, (_, month) => `<option value="${month}" ${month === (goal.date ? dateFromKey(goal.date).getMonth() : new Date().getMonth()) ? 'selected' : ''}>${new Intl.DateTimeFormat(undefined, { month: 'short' }).format(new Date(2020, month, 1))}</option>`).join('')}</select><button type="submit" aria-label="Save action step">Add</button></form>
     <div class="goal-menu hidden" data-menu="${escapeHTML(goal.id)}"><button data-action="edit" data-id="${escapeHTML(goal.id)}">Edit goal</button><button data-action="duplicate" data-id="${escapeHTML(goal.id)}">Duplicate</button><button data-action="delete" data-id="${escapeHTML(goal.id)}">Delete</button></div>
@@ -201,6 +201,11 @@ function renderDashboard() {
     const selected = tab.dataset.focus === state.focus;
     tab.classList.toggle('is-selected', selected);
     tab.setAttribute('aria-selected', String(selected));
+  });
+  $$('.mobile-nav-button').forEach((button) => {
+    button.classList.toggle('is-active', button.dataset.view === 'calendar'
+      ? state.view === 'calendar'
+      : state.view === 'dashboard' && button.dataset.focus === state.focus);
   });
   renderStats();
   $('#goal-count').textContent = state.goals.length;
@@ -304,9 +309,14 @@ function renderCalendar() {
 }
 
 function renderView() {
+  document.body.dataset.view = state.view;
   $$('.view-panel').forEach((panel) => panel.classList.add('hidden'));
   $(`#${state.view}-view`).classList.remove('hidden');
   $$('.nav-item[data-view]').forEach((item) => item.classList.toggle('is-active', item.dataset.view === state.view));
+  $$('.mobile-nav-button').forEach((button) => {
+    button.classList.toggle('is-active', button.dataset.view === state.view &&
+      (state.view !== 'dashboard' || button.dataset.focus === state.focus));
+  });
   $('#breadcrumb-current').textContent = state.view.toUpperCase();
   if (state.view === 'dashboard') renderDashboard();
   if (state.view === 'calendar') renderCalendar();
@@ -550,8 +560,23 @@ function changeView(view) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function completeGoal(id) {
+  const goal = findGoal(id);
+  if (!goal) return;
+  goal.status = 'Completed';
+  goal.progress = 100;
+  if (Array.isArray(goal.steps)) goal.steps = goal.steps.map((step) => ({ ...step, done: true }));
+  const saved = persistGoals();
+  render();
+  if (saved) showToast('Goal marked complete.');
+}
+
 function bindEvents() {
   $$('.nav-item[data-view]').forEach((item) => item.addEventListener('click', () => changeView(item.dataset.view)));
+  $$('.mobile-nav-button').forEach((item) => item.addEventListener('click', () => {
+    if (item.dataset.focus) state.focus = item.dataset.focus;
+    changeView(item.dataset.view);
+  }));
   $$('.focus-tab').forEach((tab) => tab.addEventListener('click', () => {
     state.focus = tab.dataset.focus;
     renderDashboard();
@@ -584,6 +609,7 @@ function bindEvents() {
       if (action.dataset.action === 'duplicate') duplicateGoal(id);
       if (action.dataset.action === 'delete') deleteGoal(id);
       if (action.dataset.action === 'reflect') openReflection(id);
+      if (action.dataset.action === 'complete') completeGoal(id);
       if (action.dataset.action === 'steps') {
         const form = $(`.subtask-form[data-goal-id="${CSS.escape(id)}"]`);
         form.classList.toggle('hidden');
@@ -708,14 +734,23 @@ function bindEvents() {
 }
 
 function applyTheme(theme) {
+  const themes = {
+    light: { label: 'Light', icon: '☼', color: '#f7f7f7' },
+    dark: { label: 'Dark', icon: '☾', color: '#121212' },
+    paper: { label: 'Warm paper', icon: '◒', color: '#fbf7f0' }
+  };
+  if (!themes[theme]) return;
   document.documentElement.dataset.theme = theme;
-  $('#theme-label').textContent = theme === 'dark' ? 'Light appearance' : 'Dark appearance';
-  $('#theme-icon').textContent = theme === 'dark' ? '☼' : '☾';
-  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#1d2622' : '#f6f5f0';
+  $('#theme-toggle').textContent = themes[theme].icon;
+  $('#theme-toggle').title = `Color theme: ${themes[theme].label}. Click to switch.`;
+  $('#theme-toggle').setAttribute('aria-label', `Color theme: ${themes[theme].label}. Click to switch.`);
+  document.querySelector('meta[name="theme-color"]').content = themes[theme].color;
 }
 
 function toggleTheme() {
-  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  const themes = ['light', 'dark', 'paper'];
+  const current = themes.indexOf(document.documentElement.dataset.theme || 'light');
+  const theme = themes[(current + 1) % themes.length];
   applyTheme(theme);
   try {
     localStorage.setItem(THEME_KEY, theme);
@@ -727,12 +762,14 @@ function toggleTheme() {
 
 function initialize() {
   state.goals = loadGoals();
+  let theme = 'light';
   try {
-    const theme = localStorage.getItem(THEME_KEY);
-    if (theme === 'dark' || theme === 'light') applyTheme(theme);
+    const savedTheme = localStorage.getItem(THEME_KEY);
+    if (savedTheme === 'dark' || savedTheme === 'light' || savedTheme === 'paper') theme = savedTheme;
   } catch (error) {
     console.error('Could not read appearance preference:', error);
   }
+  applyTheme(theme);
   $('#today-label').textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date()).toUpperCase();
   bindEvents();
   render();
