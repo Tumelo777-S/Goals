@@ -1,0 +1,741 @@
+const STORAGE_KEY = 'rooted-goals-v1';
+const THEME_KEY = 'rooted-theme-v1';
+const validTimeframes = ['month', 'year'];
+const validStatuses = ['Not Started', 'In Progress', 'Completed', 'Paused'];
+const validFrequencies = ['once', 'daily', 'weekly', 'monthly'];
+const state = {
+  goals: [],
+  view: 'dashboard',
+  focus: 'month',
+  calendarMode: 'month',
+  calendarDate: startOfMonth(new Date()),
+  selectedDate: dateKey(new Date()),
+  scriptureOffset: Math.floor(Math.random() * 100)
+};
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const goalDialog = $('#goal-dialog');
+const reflectionDialog = $('#reflection-dialog');
+const toast = $('#toast');
+let toastTimer;
+
+function dateKey(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function startOfMonth(date) {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function dateFromKey(value) {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function escapeHTML(value = '') {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[character]);
+}
+
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add('is-visible');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), 3600);
+}
+
+function loadGoals() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return [];
+    const parsed = JSON.parse(saved);
+    if (!Array.isArray(parsed)) throw new Error('Saved goals are not a list.');
+    return parsed;
+  } catch (error) {
+    console.error('Could not read saved goals:', error);
+    window.setTimeout(() => showToast('Saved data could not be read. Your new goals will still work in this session.'), 0);
+    return [];
+  }
+}
+
+function persistGoals() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.goals));
+    return true;
+  } catch (error) {
+    console.error('Could not save goals:', error);
+    showToast('Your browser could not save this change. Please check local storage settings.');
+    return false;
+  }
+}
+
+function goalProgress(goal) {
+  if (goal.steps && goal.steps.length) {
+    return Math.round((goal.steps.filter((step) => step.done).length / goal.steps.length) * 100);
+  }
+  return Math.max(0, Math.min(100, Number(goal.progress) || 0));
+}
+
+function statusClass(status) {
+  return String(status || 'Not Started').toLowerCase().replaceAll(' ', '-');
+}
+
+function sortedGoals(goals) {
+  return [...goals].sort((a, b) => (a.date || '9999-12-31').localeCompare(b.date || '9999-12-31'));
+}
+
+function timeframeGoals(timeframe) {
+  return state.goals.filter((goal) => goal.timeframe === timeframe);
+}
+
+function isGoalOnDate(goal, key) {
+  if (!goal.date || key < goal.date) return false;
+  if (goal.frequency === 'once') return key === goal.date;
+  const start = dateFromKey(goal.date);
+  const current = dateFromKey(key);
+  if (goal.frequency === 'daily') return true;
+  if (goal.frequency === 'weekly') return start.getDay() === current.getDay();
+  if (goal.frequency === 'monthly') {
+    const lastDay = new Date(current.getFullYear(), current.getMonth() + 1, 0).getDate();
+    return current.getDate() === Math.min(start.getDate(), lastDay);
+  }
+  return false;
+}
+
+function goalsOnDate(key) {
+  return sortedGoals(state.goals.filter((goal) => isGoalOnDate(goal, key)));
+}
+
+function renderDailyScripture() {
+  const scriptures = state.goals.filter((goal) =>
+    goal.status !== 'Completed' && String(goal.scripture || '').trim()
+  );
+  if (!scriptures.length) {
+    $('#daily-scripture').textContent = 'Add a scripture to an active goal and it will find a place here.';
+    $('#daily-reference').textContent = 'A LITTLE ENCOURAGEMENT, ROOTED IN YOUR OWN WORDS';
+    return;
+  }
+  const item = scriptures[state.scriptureOffset % scriptures.length];
+  $('#daily-scripture').textContent = item.scripture;
+  $('#daily-reference').textContent = `${item.title} · YOUR BLUEPRINT`;
+}
+
+function renderStats() {
+  const goals = timeframeGoals(state.focus);
+  const average = goals.length
+    ? Math.round(goals.reduce((total, goal) => total + goalProgress(goal), 0) / goals.length)
+    : 0;
+  const today = dateKey(new Date());
+  const nextWeek = new Date();
+  nextWeek.setDate(nextWeek.getDate() + 7);
+  const deadlineCount = goals.filter((goal) =>
+    goal.date && goal.date >= today && goal.date <= dateKey(nextWeek) && goal.status !== 'Completed'
+  ).length;
+  const finished = goals.filter((goal) => goal.status === 'Completed').length;
+  const stats = [
+    { label: 'GOALS IN VIEW', value: goals.length, detail: state.focus === 'month' ? 'This month' : 'This year', icon: '✳', color: 'sage' },
+    { label: 'AVERAGE PROGRESS', value: `${average}%`, detail: `Across ${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`, icon: '↗', color: 'peach' },
+    { label: 'UP NEXT', value: deadlineCount, detail: 'Due in the next 7 days', icon: '◷', color: 'lavender' }
+  ];
+  $('#stats-grid').innerHTML = stats.map((stat) => `
+    <article class="stat-card"><span class="stat-icon ${stat.color}">${stat.icon}</span>
+      <div class="stat-label">${stat.label}</div><strong>${stat.value}</strong><small>${stat.detail}</small>
+    </article>`).join('');
+}
+
+function renderGoalCard(goal) {
+  const progress = goalProgress(goal);
+  const steps = Array.isArray(goal.steps) ? goal.steps : [];
+  const groupedSteps = new Map();
+  steps.forEach((step, index) => {
+    const key = Number.isInteger(step.month) && step.month >= 0 && step.month <= 11 ? step.month : 'unscheduled';
+    if (!groupedSteps.has(key)) groupedSteps.set(key, []);
+    groupedSteps.get(key).push({ ...step, index });
+  });
+  const sortedGroups = [...groupedSteps.entries()].sort(([a], [b]) => {
+    if (a === 'unscheduled') return 1;
+    if (b === 'unscheduled') return -1;
+    return a - b;
+  });
+  const stepMarkup = steps.length ? `
+    <div class="card-steps">
+      ${sortedGroups.map(([month, monthSteps]) => `
+        <div class="step-month-group"><div class="steps-heading"><span>${month === 'unscheduled' ? 'Other steps' : new Intl.DateTimeFormat(undefined, { month: 'long' }).format(new Date(2020, month, 1))}</span><small>${monthSteps.filter((step) => step.done).length}/${monthSteps.length}</small></div>
+          ${monthSteps.map((step) => `
+            <label class="step-item ${step.done ? 'is-done' : ''}">
+              <input class="step-check" type="checkbox" data-id="${escapeHTML(goal.id)}" data-step="${step.index}" ${step.done ? 'checked' : ''}>
+              <span>${escapeHTML(step.text)}</span>
+            </label>`).join('')}
+        </div>`).join('')}
+    </div>` : '';
+  const scripture = goal.scripture ? `<p class="goal-scripture">“${escapeHTML(goal.scripture)}”</p>` : '';
+  return `<article class="goal-card">
+    <div class="goal-card-top"><span class="goal-tag ${goal.timeframe === 'year' ? 'tag-year' : 'tag-month'}">${goal.timeframe === 'year' ? 'YEARLY' : 'THIS MONTH'}${goal.quarter ? ` · ${escapeHTML(goal.quarter)}` : ''}</span><button class="more-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="Goal actions">···</button></div>
+    <button class="goal-title-button" data-action="edit" data-id="${escapeHTML(goal.id)}"><h3>${escapeHTML(goal.title)}</h3></button>
+    <p class="goal-what">${escapeHTML(goal.what || 'A meaningful intention, taking shape one step at a time.')}</p>
+    <div class="goal-meta"><span>◷ ${goal.date ? escapeHTML(new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dateFromKey(goal.date))) : 'No date set'}</span>${goal.where ? `<span>⌖ ${escapeHTML(goal.where)}</span>` : ''}</div>
+    <div class="progress-label"><span>Progress</span><strong>${progress}%</strong></div><div class="progress-track"><span style="width:${progress}%"></span></div>
+    ${steps.length ? stepMarkup : ''}
+    ${scripture}
+    <div class="goal-card-footer"><span class="status-pill status-${statusClass(goal.status)}">${escapeHTML(goal.status || 'Not Started')}</span><div class="card-actions">
+      <button data-action="steps" data-id="${escapeHTML(goal.id)}" title="Add action step">＋ Step</button>
+      <button data-action="reflect" data-id="${escapeHTML(goal.id)}" title="Add reflection">✎ Reflect</button>
+    </div></div>
+    <form class="subtask-form hidden" data-goal-id="${escapeHTML(goal.id)}"><input maxlength="120" aria-label="New action step" placeholder="One small next step..."><select aria-label="Month for action step">${Array.from({ length: 12 }, (_, month) => `<option value="${month}" ${month === (goal.date ? dateFromKey(goal.date).getMonth() : new Date().getMonth()) ? 'selected' : ''}>${new Intl.DateTimeFormat(undefined, { month: 'short' }).format(new Date(2020, month, 1))}</option>`).join('')}</select><button type="submit" aria-label="Save action step">Add</button></form>
+    <div class="goal-menu hidden" data-menu="${escapeHTML(goal.id)}"><button data-action="edit" data-id="${escapeHTML(goal.id)}">Edit goal</button><button data-action="duplicate" data-id="${escapeHTML(goal.id)}">Duplicate</button><button data-action="delete" data-id="${escapeHTML(goal.id)}">Delete</button></div>
+  </article>`;
+}
+
+function renderDashboard() {
+  const goals = sortedGoals(timeframeGoals(state.focus));
+  const titleDate = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(new Date());
+  $('#month-tab-label').textContent = titleDate;
+  $('#focus-eyebrow').textContent = state.focus === 'month' ? 'YOUR MONTHLY FOCUS' : 'YOUR YEARLY BLUEPRINT';
+  $('#focus-title').textContent = state.focus === 'month' ? 'Goals to grow into' : 'The bigger picture';
+  $$('.focus-tab').forEach((tab) => {
+    const selected = tab.dataset.focus === state.focus;
+    tab.classList.toggle('is-selected', selected);
+    tab.setAttribute('aria-selected', String(selected));
+  });
+  renderStats();
+  $('#goal-count').textContent = state.goals.length;
+  $('#dashboard-goals').innerHTML = goals.slice(0, 4).map(renderGoalCard).join('');
+  $('#empty-invite').classList.toggle('hidden', state.goals.length !== 0);
+  if (state.goals.length && !goals.length) {
+    $('#dashboard-goals').innerHTML = '<div class="empty-state"><span>✳</span><h3>No goals in this view just yet.</h3><p>Choose the other timeframe or create a goal for this one.</p></div>';
+  }
+}
+
+function renderFilters() {
+  const select = $('#filter-where');
+  const current = select.value;
+  const areas = [...new Set(state.goals.map((goal) => String(goal.where || '').trim()).filter(Boolean))].sort();
+  select.innerHTML = '<option value="all">All areas</option>' + areas.map((area) =>
+    `<option value="${escapeHTML(area)}">${escapeHTML(area)}</option>`
+  ).join('');
+  select.value = areas.includes(current) ? current : 'all';
+}
+
+function renderAllGoals() {
+  renderFilters();
+  const query = $('#goal-search').value.trim().toLowerCase();
+  const timeframe = $('#filter-timeframe').value;
+  const status = $('#filter-status').value;
+  const where = $('#filter-where').value;
+  const goals = sortedGoals(state.goals.filter((goal) => {
+    const searchText = [goal.title, goal.what, goal.why, goal.where, goal.scripture].join(' ').toLowerCase();
+    return (!query || searchText.includes(query)) &&
+      (timeframe === 'all' || goal.timeframe === timeframe) &&
+      (status === 'all' || goal.status === status) &&
+      (where === 'all' || goal.where === where);
+  }));
+  $('#list-summary').textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}${query || timeframe !== 'all' || status !== 'all' || where !== 'all' ? ' match your filters' : ' in your blueprint'}`;
+  $('#all-goals').innerHTML = goals.length
+    ? goals.map(renderGoalCard).join('')
+    : '<div class="empty-state"><span>⌕</span><h3>Nothing found in this space.</h3><p>Try a different search or filter, or add a new goal.</p></div>';
+}
+
+function renderMonthCalendar() {
+  const year = state.calendarDate.getFullYear();
+  const month = state.calendarDate.getMonth();
+  $('#calendar-title').textContent = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(state.calendarDate);
+  const firstDay = new Date(year, month, 1);
+  const offset = (firstDay.getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < offset; i++) cells.push('<div class="calendar-cell calendar-blank" aria-hidden="true"></div>');
+  for (let day = 1; day <= daysInMonth; day++) {
+    const date = new Date(year, month, day);
+    const key = dateKey(date);
+    const appointments = goalsOnDate(key);
+    const classes = ['calendar-cell', 'calendar-day'];
+    if (key === dateKey(new Date())) classes.push('is-today');
+    if (key === state.selectedDate) classes.push('is-selected');
+    cells.push(`<button class="${classes.join(' ')}" data-date="${key}">
+      <span class="day-number">${day}</span>${appointments.length ? `<span class="day-events">${appointments.slice(0, 2).map((goal) => `<span class="day-event">${escapeHTML(goal.title)}</span>`).join('')}${appointments.length > 2 ? `<span class="event-overflow">+${appointments.length - 2} more</span>` : ''}</span>` : ''}
+      ${appointments.length ? `<span class="day-dots" aria-label="${appointments.length} goal${appointments.length === 1 ? '' : 's'}"><i></i>${appointments.length > 1 ? '<i></i>' : ''}${appointments.length > 2 ? '<i></i>' : ''}</span>` : ''}
+    </button>`);
+  }
+  while (cells.length % 7 !== 0) cells.push('<div class="calendar-cell calendar-blank" aria-hidden="true"></div>');
+  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => `<div class="weekday">${day}</div>`).join('');
+  $('#calendar-content').innerHTML = `<div class="month-calendar"><div class="calendar-grid calendar-weekdays">${weekdays}</div><div class="calendar-grid">${cells.join('')}</div></div>`;
+}
+
+function renderYearCalendar() {
+  const year = state.calendarDate.getFullYear();
+  $('#calendar-title').textContent = String(year);
+  const months = Array.from({ length: 12 }, (_, month) => {
+    const first = new Date(year, month, 1);
+    const offset = (first.getDay() + 6) % 7;
+    const days = new Date(year, month + 1, 0).getDate();
+    const blanks = Array.from({ length: offset }, () => '<span class="mini-blank"></span>').join('');
+    const dateCells = Array.from({ length: days }, (_, index) => {
+      const date = new Date(year, month, index + 1);
+      const key = dateKey(date);
+      const hasGoal = goalsOnDate(key).length > 0;
+      return `<button class="mini-day ${key === state.selectedDate ? 'is-selected' : ''} ${key === dateKey(new Date()) ? 'is-today' : ''} ${hasGoal ? 'has-goal' : ''}" data-date="${key}" aria-label="${escapeHTML(new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', year: 'numeric' }).format(date))}${hasGoal ? ', has goals' : ''}">${index + 1}</button>`;
+    }).join('');
+    return `<article class="year-month"><button class="year-month-title" data-month="${month}">${new Intl.DateTimeFormat(undefined, { month: 'long' }).format(first)} <span>→</span></button><div class="mini-calendar">${['M','T','W','T','F','S','S'].map((day) => `<span class="mini-weekday">${day}</span>`).join('')}${blanks}${dateCells}</div></article>`;
+  }).join('');
+  $('#calendar-content').innerHTML = `<div class="year-calendar">${months}</div>`;
+}
+
+function renderAgenda() {
+  const date = dateFromKey(state.selectedDate);
+  const goals = goalsOnDate(state.selectedDate);
+  $('#agenda-date').textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(date);
+  $('#agenda-count').textContent = `${goals.length} ${goals.length === 1 ? 'intention' : 'intentions'}`;
+  $('#agenda-list').innerHTML = goals.length ? goals.map((goal) => `
+    <button class="agenda-item" data-action="edit" data-id="${escapeHTML(goal.id)}">
+      <span class="agenda-time-dot"></span><span class="agenda-item-copy"><strong>${escapeHTML(goal.title)}</strong><small>${escapeHTML(goal.where || 'Personal')} · ${goal.frequency === 'once' ? 'One-time milestone' : `${goal.frequency[0].toUpperCase()}${goal.frequency.slice(1)} habit`}</small></span><span class="agenda-progress">${goalProgress(goal)}%</span>
+    </button>`).join('') : '<p class="agenda-empty">Nothing scheduled for this day. Let it be a day of rest, or add a milestone when you’re ready.</p>';
+}
+
+function renderCalendar() {
+  $$('.switch-button').forEach((button) => button.classList.toggle('is-on', button.dataset.calendarMode === state.calendarMode));
+  if (state.calendarMode === 'month') renderMonthCalendar();
+  else renderYearCalendar();
+  renderAgenda();
+}
+
+function renderView() {
+  $$('.view-panel').forEach((panel) => panel.classList.add('hidden'));
+  $(`#${state.view}-view`).classList.remove('hidden');
+  $$('.nav-item[data-view]').forEach((item) => item.classList.toggle('is-active', item.dataset.view === state.view));
+  $('#breadcrumb-current').textContent = state.view.toUpperCase();
+  if (state.view === 'dashboard') renderDashboard();
+  if (state.view === 'calendar') renderCalendar();
+  if (state.view === 'goals') renderAllGoals();
+}
+
+function render() {
+  $('#goal-count').textContent = state.goals.length;
+  renderView();
+  renderDailyScripture();
+}
+
+function openGoalDialog(goal = null) {
+  $('#goal-form').reset();
+  $('.advanced-fields').open = Boolean(goal && (
+    goal.quarter || goal.frequency !== 'once' || goal.where || goal.scripture ||
+    goal.status !== 'Not Started' || goalProgress(goal) > 0
+  ));
+  $('#goal-id').value = goal ? goal.id : '';
+  $('#dialog-title').textContent = goal ? 'Edit your goal' : 'Create a goal';
+  $('#save-goal').textContent = goal ? 'Save changes' : 'Save goal';
+  $('#goal-title').value = goal?.title || '';
+  $('#goal-timeframe').value = goal?.timeframe || (state.focus === 'year' ? 'year' : 'month');
+  $('#goal-quarter').value = goal?.quarter || '';
+  $('#goal-what').value = goal?.what || '';
+  $('#goal-date').value = goal?.date || dateKey(new Date());
+  $('#goal-frequency').value = goal?.frequency || 'once';
+  $('#goal-why').value = goal?.why || '';
+  $('#goal-where').value = goal?.where || '';
+  $('#goal-scripture').value = goal?.scripture || '';
+  $('#goal-status').value = goal?.status || 'Not Started';
+  $('#goal-progress').value = goal ? goalProgress(goal) : 0;
+  $('#progress-value').textContent = `${$('#goal-progress').value}%`;
+  $('#goal-progress').disabled = Boolean(goal?.steps?.length);
+  $('#progress-hint').textContent = goal?.steps?.length ? 'Progress follows your completed action steps.' : 'You can update this as you go.';
+  goalDialog.showModal();
+  $('#goal-title').focus();
+}
+
+function findGoal(id) {
+  return state.goals.find((goal) => goal.id === id);
+}
+
+function createId() {
+  return window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function saveGoalFromForm(event) {
+  event.preventDefault();
+  if (!$('#goal-form').reportValidity()) return;
+  const id = $('#goal-id').value;
+  const previous = id ? findGoal(id) : null;
+  const goal = {
+    id: id || createId(),
+    title: $('#goal-title').value.trim(),
+    timeframe: $('#goal-timeframe').value,
+    quarter: $('#goal-quarter').value,
+    what: $('#goal-what').value.trim(),
+    date: $('#goal-date').value,
+    frequency: $('#goal-frequency').value,
+    why: $('#goal-why').value.trim(),
+    where: $('#goal-where').value.trim(),
+    scripture: $('#goal-scripture').value.trim(),
+    status: $('#goal-status').value,
+    progress: Number($('#goal-progress').value),
+    steps: previous?.steps || [],
+    reflection: previous?.reflection || ''
+  };
+  if (previous) state.goals = state.goals.map((item) => item.id === id ? goal : item);
+  else state.goals.push(goal);
+  const saved = persistGoals();
+  goalDialog.close();
+  render();
+  if (saved) showToast(previous ? 'Your goal has been updated.' : 'A new intention has been added.');
+}
+
+function updateStep(id, index, done) {
+  const goal = findGoal(id);
+  if (!goal || !goal.steps?.[index]) return;
+  goal.steps[index].done = done;
+  persistGoals();
+  render();
+}
+
+function duplicateGoal(id) {
+  const goal = findGoal(id);
+  if (!goal) return;
+  state.goals.push({ ...goal, id: createId(), title: `${goal.title} (copy)`, steps: (goal.steps || []).map((step) => ({ ...step })), status: 'Not Started', progress: 0, reflection: '' });
+  const saved = persistGoals();
+  render();
+  if (saved) showToast('Goal duplicated. Make it your own.');
+}
+
+function deleteGoal(id) {
+  const goal = findGoal(id);
+  if (!goal || !window.confirm(`Delete “${goal.title}”? This cannot be undone.`)) return;
+  state.goals = state.goals.filter((item) => item.id !== id);
+  const saved = persistGoals();
+  render();
+  if (saved) showToast('Goal deleted.');
+}
+
+function openReflection(id) {
+  const goal = findGoal(id);
+  if (!goal) return;
+  $('#reflection-form').dataset.goalId = id;
+  $('#reflection-goal-title').textContent = goal.title;
+  $('#reflection-text').value = goal.reflection || '';
+  reflectionDialog.showModal();
+}
+
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    if (quoted) {
+      if (character === '"' && text[index + 1] === '"') {
+        field += '"';
+        index++;
+      } else if (character === '"') quoted = false;
+      else field += character;
+    } else if (character === '"') quoted = true;
+    else if (character === ',') {
+      row.push(field);
+      field = '';
+    } else if (character === '\n') {
+      row.push(field.replace(/\r$/, ''));
+      if (row.some((cell) => cell.trim())) rows.push(row);
+      row = [];
+      field = '';
+    } else field += character;
+  }
+  if (quoted) throw new Error('The CSV file contains an unfinished quoted field.');
+  row.push(field.replace(/\r$/, ''));
+  if (row.some((cell) => cell.trim())) rows.push(row);
+  if (rows.length < 2) throw new Error('The CSV file has no goal rows.');
+  const headers = rows[0].map((header) => header.trim());
+  return rows.slice(1).map((cells) => Object.fromEntries(headers.map((header, index) => [header, cells[index] || ''])));
+}
+
+function validateImportedGoals(records) {
+  if (!Array.isArray(records) || !records.length) throw new Error('The backup does not contain any goals.');
+  return records.map((item, index) => {
+    if (!item || typeof item !== 'object' || typeof item.title !== 'string' || !item.title.trim()) {
+      throw new Error(`Goal ${index + 1} needs a title.`);
+    }
+    if (!validTimeframes.includes(item.timeframe)) throw new Error(`Goal “${item.title}” has an invalid timeframe.`);
+    if (!validStatuses.includes(item.status)) throw new Error(`Goal “${item.title}” has an invalid status.`);
+    if (!validFrequencies.includes(item.frequency)) throw new Error(`Goal “${item.title}” has an invalid frequency.`);
+    if (typeof item.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(item.date) || dateKey(dateFromKey(item.date)) !== item.date) {
+      throw new Error(`Goal “${item.title}” has an invalid target date.`);
+    }
+    let steps = item.steps || [];
+    if (typeof steps === 'string') {
+      try { steps = JSON.parse(steps || '[]'); } catch { throw new Error(`Goal “${item.title}” has invalid action steps.`); }
+    }
+    if (!Array.isArray(steps) || steps.some((step) => !step || typeof step !== 'object' || typeof step.text !== 'string')) {
+      throw new Error(`Goal “${item.title}” has invalid action steps.`);
+    }
+    return {
+      id: typeof item.id === 'string' && item.id ? item.id : createId(),
+      title: item.title.trim(),
+      timeframe: item.timeframe,
+      quarter: typeof item.quarter === 'string' ? item.quarter : '',
+      what: typeof item.what === 'string' ? item.what : '',
+      date: typeof item.date === 'string' ? item.date : '',
+      frequency: item.frequency,
+      why: typeof item.why === 'string' ? item.why : '',
+      where: typeof item.where === 'string' ? item.where : '',
+      scripture: typeof item.scripture === 'string' ? item.scripture : '',
+      status: item.status,
+      progress: Math.max(0, Math.min(100, Number(item.progress) || 0)),
+      steps: steps.map((step) => ({ text: step.text, month: Number.isInteger(step.month) && step.month >= 0 && step.month <= 11 ? step.month : null, done: Boolean(step.done) })),
+      reflection: typeof item.reflection === 'string' ? item.reflection : ''
+    };
+  });
+}
+
+function csvEscape(value) {
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
+function downloadFile(filename, content, type) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportGoals(format) {
+  if (!state.goals.length) {
+    showToast('Add a goal before exporting your blueprint.');
+    return;
+  }
+  if (format === 'json') {
+    downloadFile('rooted-blueprint.json', JSON.stringify(state.goals, null, 2), 'application/json');
+  } else {
+    const headers = ['id', 'title', 'timeframe', 'quarter', 'what', 'date', 'frequency', 'why', 'where', 'scripture', 'status', 'progress', 'steps', 'reflection'];
+    const rows = state.goals.map((goal) => headers.map((header) => csvEscape(goal[header] ?? '')));
+    downloadFile('rooted-blueprint.csv', [headers.map(csvEscape).join(','), ...rows.map((row) => row.join(','))].join('\r\n'), 'text/csv;charset=utf-8');
+  }
+}
+
+function importGoals(file) {
+  const reader = new FileReader();
+  reader.addEventListener('load', () => {
+    try {
+      const content = String(reader.result || '');
+      const records = file.name.toLowerCase().endsWith('.csv') ? parseCSV(content) : JSON.parse(content);
+      const imported = validateImportedGoals(records);
+      if (!window.confirm(`Replace your ${state.goals.length} current goal${state.goals.length === 1 ? '' : 's'} with ${imported.length} imported goal${imported.length === 1 ? '' : 's'}?`)) return;
+      state.goals = imported;
+      const saved = persistGoals();
+      render();
+      if (saved) showToast(`${imported.length} goal${imported.length === 1 ? '' : 's'} imported successfully.`);
+    } catch (error) {
+      console.error('Could not import blueprint:', error);
+      showToast(error instanceof SyntaxError ? 'This backup could not be read. Check the file format and try again.' : error.message);
+    } finally {
+      $('#import-file').value = '';
+    }
+  });
+  reader.addEventListener('error', () => {
+    showToast('The selected backup could not be read.');
+    $('#import-file').value = '';
+  });
+  reader.readAsText(file);
+}
+
+function changeView(view) {
+  state.view = view;
+  $('#sidebar').classList.remove('sidebar-open');
+  renderView();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function bindEvents() {
+  $$('.nav-item[data-view]').forEach((item) => item.addEventListener('click', () => changeView(item.dataset.view)));
+  $$('.focus-tab').forEach((tab) => tab.addEventListener('click', () => {
+    state.focus = tab.dataset.focus;
+    renderDashboard();
+  }));
+  ['#add-goal-top', '#empty-add-goal', '#add-goal-calendar', '#add-goal-list'].forEach((selector) => {
+    $(selector).addEventListener('click', () => openGoalDialog());
+  });
+  $('#view-all-goals').addEventListener('click', () => changeView('goals'));
+  $('#goal-form').addEventListener('submit', saveGoalFromForm);
+  $('#cancel-goal').addEventListener('click', () => goalDialog.close());
+  $('.dialog-close').addEventListener('click', () => goalDialog.close());
+  goalDialog.addEventListener('click', (event) => {
+    if (event.target === goalDialog) goalDialog.close();
+  });
+  $('#goal-progress').addEventListener('input', (event) => {
+    $('#progress-value').textContent = `${event.target.value}%`;
+  });
+  $('#goal-search').addEventListener('input', renderAllGoals);
+  ['#filter-timeframe', '#filter-status', '#filter-where'].forEach((selector) => $(selector).addEventListener('change', renderAllGoals));
+
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('.export-wrap')) {
+      $('#export-menu').classList.add('hidden');
+      $('#export-button').setAttribute('aria-expanded', 'false');
+    }
+    const action = event.target.closest('[data-action]');
+    if (action) {
+      const { id } = action.dataset;
+      if (action.dataset.action === 'edit') openGoalDialog(findGoal(id));
+      if (action.dataset.action === 'duplicate') duplicateGoal(id);
+      if (action.dataset.action === 'delete') deleteGoal(id);
+      if (action.dataset.action === 'reflect') openReflection(id);
+      if (action.dataset.action === 'steps') {
+        const form = $(`.subtask-form[data-goal-id="${CSS.escape(id)}"]`);
+        form.classList.toggle('hidden');
+        if (!form.classList.contains('hidden')) $('input', form).focus();
+      }
+      if (action.dataset.action === 'menu') {
+        const menu = $(`[data-menu="${CSS.escape(id)}"]`);
+        menu.classList.toggle('hidden');
+      }
+      if (action.dataset.action !== 'menu') $$('.goal-menu').forEach((menu) => menu.classList.add('hidden'));
+    } else if (!event.target.closest('.goal-menu')) {
+      $$('.goal-menu').forEach((menu) => menu.classList.add('hidden'));
+    }
+  });
+
+  document.addEventListener('change', (event) => {
+    if (event.target.matches('.step-check')) {
+      updateStep(event.target.dataset.id, Number(event.target.dataset.step), event.target.checked);
+    }
+  });
+  document.addEventListener('submit', (event) => {
+    const form = event.target.closest('.subtask-form');
+    if (!form) return;
+    event.preventDefault();
+    const input = $('input', form);
+    const text = input.value.trim();
+    if (!text) return;
+    const goal = findGoal(form.dataset.goalId);
+    if (!goal) return;
+    if (!Array.isArray(goal.steps)) goal.steps = [];
+    goal.steps.push({ text, month: Number($('select', form).value), done: false });
+    const saved = persistGoals();
+    render();
+    if (saved) showToast('Action step added.');
+  });
+
+  $$('.reflection-close').forEach((button) => button.addEventListener('click', () => reflectionDialog.close()));
+  $('#reflection-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const goal = findGoal(event.currentTarget.dataset.goalId);
+    if (goal) {
+      goal.reflection = $('#reflection-text').value.trim();
+      const saved = persistGoals();
+      reflectionDialog.close();
+      render();
+      if (saved) showToast('Reflection saved.');
+    }
+  });
+  reflectionDialog.addEventListener('click', (event) => {
+    if (event.target === reflectionDialog) reflectionDialog.close();
+  });
+
+  $$('.switch-button').forEach((button) => button.addEventListener('click', () => {
+    state.calendarMode = button.dataset.calendarMode;
+    renderCalendar();
+  }));
+  $('#calendar-prev').addEventListener('click', () => {
+    state.calendarDate = state.calendarMode === 'month'
+      ? new Date(state.calendarDate.getFullYear(), state.calendarDate.getMonth() - 1, 1)
+      : new Date(state.calendarDate.getFullYear() - 1, 0, 1);
+    renderCalendar();
+  });
+  $('#calendar-next').addEventListener('click', () => {
+    state.calendarDate = state.calendarMode === 'month'
+      ? new Date(state.calendarDate.getFullYear(), state.calendarDate.getMonth() + 1, 1)
+      : new Date(state.calendarDate.getFullYear() + 1, 0, 1);
+    renderCalendar();
+  });
+  $('#calendar-today').addEventListener('click', () => {
+    state.calendarDate = startOfMonth(new Date());
+    state.selectedDate = dateKey(new Date());
+    renderCalendar();
+  });
+  $('#calendar-content').addEventListener('click', (event) => {
+    const monthButton = event.target.closest('[data-month]');
+    if (monthButton) {
+      state.calendarDate = new Date(state.calendarDate.getFullYear(), Number(monthButton.dataset.month), 1);
+      state.calendarMode = 'month';
+      renderCalendar();
+      return;
+    }
+    const dayButton = event.target.closest('[data-date]');
+    if (!dayButton) return;
+    state.selectedDate = dayButton.dataset.date;
+    if (state.calendarMode === 'year') {
+      state.calendarDate = startOfMonth(dateFromKey(state.selectedDate));
+      state.calendarMode = 'month';
+    }
+    renderCalendar();
+  });
+
+  $('#export-button').addEventListener('click', () => {
+    const menu = $('#export-menu');
+    menu.classList.toggle('hidden');
+    $('#export-button').setAttribute('aria-expanded', String(!menu.classList.contains('hidden')));
+  });
+  [['#export-json', 'json'], ['#export-csv', 'csv']].forEach(([selector, format]) => {
+    $(selector).addEventListener('click', () => {
+      $('#export-menu').classList.add('hidden');
+      $('#export-button').setAttribute('aria-expanded', 'false');
+      exportGoals(format);
+    });
+  });
+  $('#import-button').addEventListener('click', () => $('#import-file').click());
+  $('#import-file').addEventListener('change', (event) => {
+    if (event.target.files?.[0]) importGoals(event.target.files[0]);
+  });
+  $('#print-button').addEventListener('click', () => {
+    $('#goal-search').value = '';
+    $('#filter-timeframe').value = 'all';
+    $('#filter-status').value = 'all';
+    $('#filter-where').value = 'all';
+    changeView('goals');
+    window.setTimeout(() => window.print(), 100);
+  });
+  $('#refresh-scripture').addEventListener('click', () => {
+    state.scriptureOffset++;
+    renderDailyScripture();
+  });
+  $('#theme-toggle').addEventListener('click', toggleTheme);
+  $('#mobile-menu').addEventListener('click', () => $('#sidebar').classList.toggle('sidebar-open'));
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $('#theme-label').textContent = theme === 'dark' ? 'Light appearance' : 'Dark appearance';
+  $('#theme-icon').textContent = theme === 'dark' ? '☼' : '☾';
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#1d2622' : '#f6f5f0';
+}
+
+function toggleTheme() {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(theme);
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch (error) {
+    console.error('Could not save appearance preference:', error);
+    showToast('Your appearance preference could not be saved.');
+  }
+}
+
+function initialize() {
+  state.goals = loadGoals();
+  try {
+    const theme = localStorage.getItem(THEME_KEY);
+    if (theme === 'dark' || theme === 'light') applyTheme(theme);
+  } catch (error) {
+    console.error('Could not read appearance preference:', error);
+  }
+  $('#today-label').textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date()).toUpperCase();
+  bindEvents();
+  render();
+}
+
+initialize();

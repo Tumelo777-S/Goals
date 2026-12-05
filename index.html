@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f0">
+  <meta name="description" content="A peaceful, faith-centered space to plan goals, track milestones, and reflect on your journey.">
+  <title>Rooted — Faithful Goal Blueprint</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="Rooted home"><span class="brand-mark">r.</span><span>rooted<span class="brand-period">.</span></span></a>
+      <p class="side-label">YOUR BLUEPRINT</p>
+      <nav class="side-nav" aria-label="Main navigation">
+        <button class="nav-item is-active" data-view="dashboard"><span class="nav-icon">⌂</span>Overview</button>
+        <button class="nav-item" data-view="calendar"><span class="nav-icon">▦</span>Calendar</button>
+        <button class="nav-item" data-view="goals"><span class="nav-icon">☷</span>All goals <span class="nav-count" id="goal-count">0</span></button>
+      </nav>
+      <div class="sidebar-verse">
+        <span class="verse-ornament">✳</span>
+        <p>“Commit to the Lord whatever you do, and he will establish your plans.”</p>
+        <span class="verse-reference">PROVERBS 16:3</span>
+      </div>
+      <div class="sidebar-bottom">
+        <button class="nav-item" id="theme-toggle"><span class="nav-icon" id="theme-icon">☾</span><span id="theme-label">Dark appearance</span></button>
+        <div class="profile-chip"><span class="profile-avatar">✦</span><span><strong>Your journey</strong><small>One faithful step at a time</small></span></div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <button class="mobile-brand" id="mobile-menu" aria-label="Open navigation">r.</button>
+        <div class="breadcrumbs">MY SPACE <span>/</span> <strong id="breadcrumb-current">OVERVIEW</strong></div>
+        <div class="topbar-actions">
+          <div class="export-wrap"><button class="icon-button" id="export-button" title="Export backup" aria-label="Export backup" aria-expanded="false">↥</button><div class="export-menu hidden" id="export-menu"><button id="export-json">Download JSON</button><button id="export-csv">Download CSV</button></div></div>
+          <button class="icon-button" id="import-button" title="Import backup" aria-label="Import backup">↧</button>
+          <button class="icon-button" id="print-button" title="Print blueprint or save as PDF" aria-label="Print blueprint or save as PDF">▤</button>
+          <input type="file" id="import-file" accept=".json,.csv,application/json,text/csv" hidden>
+          <button class="button button-primary top-add" id="add-goal-top"><span>＋</span> New goal</button>
+        </div>
+      </header>
+
+      <section class="scripture-banner" aria-label="Daily scripture encouragement">
+        <div class="banner-icon">✳</div>
+        <div class="banner-copy"><span class="eyebrow">A WORD FOR YOUR WALK</span><p id="daily-scripture">Start with a quiet moment. Your daily encouragement will appear here.</p><span id="daily-reference"></span></div>
+        <button class="banner-refresh" id="refresh-scripture" title="Show another scripture" aria-label="Show another scripture">↻</button>
+        <div class="banner-decoration" aria-hidden="true">“</div>
+      </section>
+
+      <section class="view-panel" id="dashboard-view">
+        <div class="welcome-row">
+          <div><p class="eyebrow" id="today-label">YOUR INTENTION, MADE VISIBLE</p><h1>A life of purpose,<br><em>one step at a time.</em></h1><p class="welcome-subtitle">Make room for what matters. Stay rooted in why you began.</p></div>
+          <div class="welcome-flower" aria-hidden="true">✳</div>
+        </div>
+        <div class="focus-tabs" role="tablist" aria-label="Goal timeframe">
+          <button class="focus-tab is-selected" data-focus="month" role="tab" aria-selected="true">This month <span id="month-tab-label"></span></button>
+          <button class="focus-tab" data-focus="year" role="tab" aria-selected="false">Yearly blueprint</button>
+        </div>
+        <div class="stats-grid" id="stats-grid"></div>
+        <div class="section-title-row"><div><p class="eyebrow" id="focus-eyebrow">YOUR MONTHLY FOCUS</p><h2 id="focus-title">Goals to grow into</h2></div><button class="text-button" id="view-all-goals">View all goals <span>→</span></button></div>
+        <div id="dashboard-goals" class="goal-grid"></div>
+        <section class="next-step-card" id="empty-invite">
+          <div class="next-step-icon">✦</div><div><h3>Begin with what’s on your heart.</h3><p>Give your intention a name, a next step, and a reason to keep showing up.</p></div>
+          <button class="button button-outline" id="empty-add-goal">Create your first goal <span>→</span></button>
+        </section>
+      </section>
+
+      <section class="view-panel hidden" id="calendar-view">
+        <div class="page-heading"><div><p class="eyebrow">MAKE SPACE FOR WHAT MATTERS</p><h1>Your calendar</h1><p>See your milestones and habits take shape over time.</p></div><button class="button button-primary" id="add-goal-calendar">＋ New goal</button></div>
+        <div class="calendar-toolbar"><div class="calendar-switch"><button class="switch-button is-on" data-calendar-mode="month">Month</button><button class="switch-button" data-calendar-mode="year">Year</button></div><div class="calendar-controls"><button class="icon-button" id="calendar-prev" aria-label="Previous period">‹</button><strong id="calendar-title"></strong><button class="icon-button" id="calendar-next" aria-label="Next period">›</button><button class="text-button" id="calendar-today">Today</button></div></div>
+        <div id="calendar-content"></div>
+        <section class="date-agenda" id="date-agenda"><div class="agenda-heading"><div><p class="eyebrow">YOUR PLAN FOR</p><h2 id="agenda-date"></h2></div><span class="agenda-count" id="agenda-count"></span></div><div id="agenda-list"></div></section>
+      </section>
+
+      <section class="view-panel hidden" id="goals-view">
+        <div class="page-heading"><div><p class="eyebrow">EVERY INTENTION, IN ONE PLACE</p><h1>Your goals</h1><p>A gentle reminder of what you’re working toward.</p></div><button class="button button-primary" id="add-goal-list">＋ New goal</button></div>
+        <div class="filter-bar"><label class="search-box"><span>⌕</span><input id="goal-search" type="search" placeholder="Search goals or scripture..." aria-label="Search goals or scripture"></label><select id="filter-timeframe" aria-label="Filter by timeframe"><option value="all">All timeframes</option><option value="month">This month</option><option value="year">Upcoming year</option></select><select id="filter-status" aria-label="Filter by status"><option value="all">All statuses</option><option>Not Started</option><option>In Progress</option><option>Completed</option><option>Paused</option></select><select id="filter-where" aria-label="Filter by area"><option value="all">All areas</option></select></div>
+        <div class="list-summary" id="list-summary"></div><div id="all-goals" class="goal-grid"></div>
+      </section>
+
+      <footer class="app-footer"><span>Rooted in purpose, growing in grace.</span><span>Your goals stay private on this device.</span></footer>
+    </main>
+  </div>
+
+  <dialog class="goal-dialog" id="goal-dialog" aria-labelledby="dialog-title">
+    <form id="goal-form" method="dialog">
+      <div class="dialog-header"><div><p class="eyebrow">YOUR NEXT STEP</p><h2 id="dialog-title">Create a goal</h2></div><button type="button" class="icon-button dialog-close" aria-label="Close">×</button></div>
+      <input type="hidden" id="goal-id">
+      <div class="form-grid">
+        <label class="field full-field"><span>Goal <b>*</b></span><input id="goal-title" required maxlength="100" placeholder="What would you like to work toward?"></label>
+        <label class="field"><span>Timeframe</span><select id="goal-timeframe"><option value="month">This month</option><option value="year">Upcoming year</option></select></label>
+        <label class="field"><span>Target date</span><input type="date" id="goal-date" required></label>
+        <label class="field full-field"><span>What will you do?</span><textarea id="goal-what" rows="2" placeholder="Add a clear, achievable next step"></textarea></label>
+        <label class="field full-field"><span>Why does it matter to you?</span><textarea id="goal-why" rows="2" placeholder="Your reason or purpose"></textarea></label>
+      </div>
+      <details class="advanced-fields">
+        <summary>More details <span>Optional</span></summary>
+        <div class="form-grid advanced-grid">
+          <label class="field"><span>Quarter</span><select id="goal-quarter"><option value="">No quarter</option><option>Q1</option><option>Q2</option><option>Q3</option><option>Q4</option></select></label>
+          <label class="field"><span>Frequency</span><select id="goal-frequency"><option value="once">One-time</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+          <label class="field full-field"><span>Where</span><input id="goal-where" list="where-suggestions" placeholder="Faith, home, career..."><datalist id="where-suggestions"><option value="Faith"><option value="Home"><option value="Career"><option value="Church"><option value="Health"><option value="Relationships"><option value="Personal"></datalist></label>
+          <label class="field full-field"><span>Scripture</span><textarea id="goal-scripture" rows="2" placeholder="Verse reference and text"></textarea></label>
+          <label class="field"><span>Status</span><select id="goal-status"><option>Not Started</option><option>In Progress</option><option>Completed</option><option>Paused</option></select></label>
+          <label class="field progress-field"><span>Progress <strong id="progress-value">0%</strong></span><input type="range" id="goal-progress" min="0" max="100" value="0"><small id="progress-hint"></small></label>
+        </div>
+      </details>
+      <div class="dialog-actions"><button type="button" class="button button-quiet" id="cancel-goal">Cancel</button><button type="submit" class="button button-primary" id="save-goal">Save goal</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="reflection-dialog" id="reflection-dialog" aria-labelledby="reflection-title"><form id="reflection-form" method="dialog"><div class="dialog-header"><div><p class="eyebrow">PAUSE AND NOTICE</p><h2 id="reflection-title">Reflections &amp; prayer</h2></div><button type="button" class="icon-button reflection-close" aria-label="Close">×</button></div><p class="reflection-goal-title" id="reflection-goal-title"></p><label class="field"><span>Your reflection</span><textarea id="reflection-text" rows="8" placeholder="Answered prayers, lessons learned, obstacles overcome..."></textarea></label><div class="dialog-actions"><button type="button" class="button button-quiet reflection-close">Cancel</button><button type="submit" class="button button-primary">Save reflection</button></div></form></dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
