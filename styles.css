@@ -768,7 +768,7 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 }
 @media (min-width: 761px) and (hover: hover) and (pointer: fine) {
   .app-layout { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); align-items: start; }
-  .sidebar { position: sticky; inset: auto; top: 0; z-index: 20; width: 100%; height: 100vh; height: 100dvh; transform: none; visibility: visible; box-shadow: none; transition: none; }
+  .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 20; width: var(--sidebar-width); height: 100vh; height: 100dvh; transform: none; visibility: visible; box-shadow: none; transition: none; }
   .sidebar.sidebar-open { transform: none; visibility: visible; }
   .sidebar-backdrop, .menu-button, .mobile-bottom-nav { display: none !important; }
   .main-content { grid-column: 2; width: 100%; max-width: 1640px; min-width: 0; margin: 0; }
