@@ -215,12 +215,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .button-quiet { background: transparent; color: var(--muted); }
 .mobile-brand { display: none; }
 
-.scripture-banner { position: relative; display: flex; width: min(100%, 360px); height: 420px; min-height: 420px; flex-direction: column; align-items: stretch; margin: 27px auto 35px; padding: 28px; overflow: hidden; border: 0; border-radius: 18px; background: radial-gradient(ellipse at 82% 18%, rgba(245, 188, 126, .42), transparent 35%), var(--banner-background); box-shadow: 0 14px 34px rgba(58, 46, 37, .13); }
+.scripture-banner { position: relative; display: flex; width: min(100%, 680px); height: 300px; min-height: 300px; flex-direction: column; align-items: stretch; justify-content: center; margin: 27px auto 35px; padding: 28px; overflow: hidden; border: 0; border-radius: 18px; background: radial-gradient(ellipse at 82% 18%, rgba(245, 188, 126, .42), transparent 35%), var(--banner-background); box-shadow: 0 14px 34px rgba(58, 46, 37, .13); }
 .banner-icon { position: absolute; z-index: 1; right: 28px; bottom: 24px; display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid rgba(255,255,255,.35); border-radius: 50%; color: #fff; font-size: 18px; }
 .banner-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
 .banner-copy { z-index: 1; min-width: 0; padding-right: 8px; }
 .banner-copy .eyebrow { margin: 0 0 10px; color: rgba(255,255,255,.76); font-size: 9px; }
-.banner-copy p { max-height: 220px; margin: 0; overflow-y: auto; color: #fff; font-family: var(--serif); font-size: clamp(18px, 2.2vw, 25px); line-height: 1.55; }
+.banner-copy p { max-height: 170px; margin: 0; overflow-y: auto; color: #fff; font-family: var(--serif); font-size: clamp(18px, 2.2vw, 25px); line-height: 1.55; }
 .banner-copy span:last-child { display: block; margin-top: 11px; color: rgba(255,255,255,.78); font-size: 10px; font-weight: 600; letter-spacing: .3px; }
 .banner-refresh { position: absolute; z-index: 1; top: 20px; right: 20px; width: 35px; height: 35px; border: 1px solid rgba(255,255,255,.35); border-radius: 50%; background: rgba(20,25,22,.12); color: #fff; cursor: pointer; font-size: 18px; transition: transform .2s ease, background .2s ease; }
 .banner-refresh:hover { transform: rotate(35deg); background: rgba(255,255,255,.15); }
@@ -436,9 +436,9 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
   .topbar-actions { gap: 6px; }
   .topbar-actions .icon-button { width: 32px; height: 32px; }
   .theme-picker { width: 78px; height: 32px; padding: 0 5px; font-size: 9px; }
-  .scripture-banner { width: min(100%, 360px); height: 420px; min-height: 420px; margin: 18px auto 24px; padding: 22px; }
+  .scripture-banner { width: min(100%, 360px); height: 420px; min-height: 420px; justify-content: flex-start; margin: 18px auto 24px; padding: 22px; }
   .banner-icon { width: 35px; height: 35px; font-size: 17px; }
-  .banner-copy p { font-size: 14px; }
+  .banner-copy p { max-height: 220px; font-size: 14px; }
   .banner-copy .eyebrow { font-size: 7px; }
   .banner-decoration { right: 30px; }
   .welcome-row { min-height: 145px; }
