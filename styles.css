@@ -1,5 +1,6 @@
 :root {
   color-scheme: light;
+  --sidebar-width: 246px;
   --page: #f7f7f7;
   --surface: #ffffff;
   --surface-soft: #faf9f8;
@@ -328,7 +329,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .legacy-import-banner p { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
 .legacy-import-banner .button { min-height: 34px; padding: 0 12px; font-size: 10px; }
 .legacy-import-banner .text-button { white-space: nowrap; }
-.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; display: flex; width: 246px; flex-direction: column; padding: 31px 18px 20px; overflow-y: auto; overscroll-behavior: contain; transform: translateX(-101%); border-right: 1px solid var(--line); background: var(--surface); box-shadow: 12px 0 35px rgba(0, 0, 0, .12); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s; }
+.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; display: flex; width: var(--sidebar-width); flex-direction: column; padding: 31px 18px 20px; overflow-y: auto; overscroll-behavior: contain; transform: translateX(-101%); border-right: 1px solid var(--line); background: var(--surface); box-shadow: 12px 0 35px rgba(0, 0, 0, .12); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s; }
 .sidebar.sidebar-open { transform: translateX(0); visibility: visible; transition: transform .25s ease, visibility 0s; }
 .sidebar-backdrop { position: fixed; inset: 0; z-index: 39; border: 0; background: rgba(20, 25, 22, .38); cursor: default; }
 .brand { display: inline-flex; align-items: center; gap: 10px; padding: 0 10px; color: var(--ink-strong); font-family: var(--serif); font-size: 24px; font-weight: 700; letter-spacing: -.8px; text-decoration: none; }
@@ -380,7 +381,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .menu-button { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); cursor: pointer; }
 .menu-button svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.8; }
 
-.quick-nav { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 12px; }
+.quick-nav { display: none; }
 .quick-nav-button { min-height: 35px; padding: 6px 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; font-size: 11px; font-weight: 600; }
 .quick-nav-button:hover { background: var(--surface-soft); color: var(--ink); }
 .quick-nav-button.is-active { border-color: var(--line); background: var(--surface); color: var(--accent); }
@@ -667,12 +668,12 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
   .main-content { margin-right: auto; }
 }
 @media (max-width: 1100px) {
-  .sidebar { width: 215px; }
+  :root { --sidebar-width: 215px; }
   .main-content { padding-right: 30px; padding-left: 30px; }
   .goal-grid { gap: 11px; }
   .year-calendar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   .auth-card { padding: 26px 22px; }
   .legacy-import-banner { align-items: flex-start; flex-wrap: wrap; }
   .legacy-import-banner > div { flex-basis: 100%; }
@@ -764,6 +765,19 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
   .form-grid { grid-template-columns: 1fr; gap: 11px; }
   .full-field { grid-column: auto; }
   .app-footer { flex-direction: column; gap: 5px; font-size: 8px; }
+}
+@media (min-width: 761px) and (hover: hover) and (pointer: fine) {
+  .app-layout { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); align-items: start; }
+  .sidebar { position: sticky; inset: auto; top: 0; z-index: 20; width: 100%; height: 100vh; height: 100dvh; transform: none; visibility: visible; box-shadow: none; transition: none; }
+  .sidebar.sidebar-open { transform: none; visibility: visible; }
+  .sidebar-backdrop, .menu-button, .mobile-bottom-nav { display: none !important; }
+  .main-content { grid-column: 2; width: 100%; max-width: 1640px; min-width: 0; margin: 0; }
+  .scripture-card-wrap { width: min(100%, 940px); }
+  .scripture-banner { min-height: clamp(220px, 25vw, 340px); aspect-ratio: 16 / 6; }
+}
+@media (orientation: landscape) {
+  .scripture-card-wrap { width: min(100%, 940px); }
+  .scripture-banner { min-height: clamp(180px, 55vh, 340px); aspect-ratio: 16 / 6; justify-content: center; }
 }
 @media print {
   :root { color-scheme: light; }
