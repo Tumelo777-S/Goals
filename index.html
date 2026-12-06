@@ -159,14 +159,14 @@
 
       <footer class="app-footer"><span>Rooted in purpose, growing in grace.</span><span>Your goals are private to your account.</span></footer>
     </main>
-  </div>
-  <nav class="mobile-bottom-nav" aria-label="Quick navigation">
+    <nav class="mobile-bottom-nav" aria-label="Quick navigation">
     <button class="mobile-nav-button is-active" data-view="dashboard" data-focus="month"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg><small>Overview</small></button>
     <button class="mobile-nav-button" data-view="calendar"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 11h18"></path></svg><small>Calendar</small></button>
     <button class="mobile-nav-button" data-view="goals"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path></svg><small>Goals</small></button>
     <button class="mobile-nav-button" data-view="badges"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="6"></circle><path d="m8.2 13.2-1.1 8.3 4.9-3 4.9 3-1.1-8.3"></path></svg><small>Badges</small></button>
     <button class="mobile-nav-button" data-view="personalization"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.9.2l-.2.1h-3.5l-.1-.2a1.7 1.7 0 0 0-1.5-1.1 1.7 1.7 0 0 0-1.1.3l-.2.1-3.1-1.8.1-.2a1.7 1.7 0 0 0-.2-1.9l-.1-.2v-3.5l.2-.1a1.7 1.7 0 0 0 1.1-1.5 1.7 1.7 0 0 0-.3-1.1l-.1-.2 1.8-3.1.2.1a1.7 1.7 0 0 0 1.9-.2l.2-.1h3.5l.1.2a1.7 1.7 0 0 0 1.5 1.1 1.7 1.7 0 0 0 1.1-.3l.2-.1 3.1 1.8-.1.2a1.7 1.7 0 0 0 .2 1.9l.1.2v3.5z"></path></svg><small>Personalize</small></button>
-  </nav>
+    </nav>
+  </div>
 
   <dialog class="goal-dialog" id="goal-dialog" aria-labelledby="dialog-title">
     <form id="goal-form" method="dialog">
@@ -185,7 +185,7 @@
           <label class="field"><span>Quarter</span><select id="goal-quarter"><option value="">No quarter</option><option>Q1</option><option>Q2</option><option>Q3</option><option>Q4</option></select></label>
           <label class="field"><span>Frequency</span><select id="goal-frequency"><option value="once">One-time</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
           <label class="field full-field"><span>Where</span><input id="goal-where" list="where-suggestions" placeholder="Faith, home, career..."><datalist id="where-suggestions"><option value="Faith"><option value="Home"><option value="Career"><option value="Church"><option value="Health"><option value="Relationships"><option value="Personal"></datalist></label>
-          <label class="field full-field"><span>Scripture</span><textarea id="goal-scripture" rows="2" placeholder="Verse reference and text"></textarea></label>
+          <label class="field full-field"><span>NKJV Scripture (reference and full verse)</span><textarea id="goal-scripture" rows="5" placeholder="Paste the complete NKJV verse and its reference"></textarea></label>
           <label class="field"><span>Status</span><select id="goal-status"><option>Not Started</option><option>In Progress</option><option>Completed</option><option>Paused</option></select></label>
           <label class="field progress-field"><span>Progress <strong id="progress-value">0%</strong></span><input type="range" id="goal-progress" min="0" max="100" value="0"><small id="progress-hint"></small></label>
         </div>
