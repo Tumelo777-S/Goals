@@ -1,13 +1,22 @@
 const STORAGE_KEY = 'rooted-goals-v1';
 const THEME_KEY = 'rooted-theme-v1';
+const PERSONALIZATION_KEY = 'rooted-personalization-v1';
 const themes = {
   light: { label: 'Light', color: '#f7f7f7' },
   dark: { label: 'Dark', color: '#121212' },
   paper: { label: 'Paper', color: '#fbf7f0' },
   sage: { label: 'Sage', color: '#f2f5f0' },
   ocean: { label: 'Ocean', color: '#f1f6f8' },
-  rose: { label: 'Rose', color: '#fbf3f4' }
+  rose: { label: 'Rose', color: '#fbf3f4' },
+  lavender: { label: 'Lavender', color: '#f5f2fa' },
+  violet: { label: 'Violet', color: '#f4f1fb' },
+  plum: { label: 'Plum', color: '#f8f2f7' },
+  beige: { label: 'Beige', color: '#f7f2e9' },
+  sand: { label: 'Sand', color: '#f4ecdf' },
+  mint: { label: 'Mint', color: '#f0f7f3' },
+  sky: { label: 'Sky', color: '#f0f6fb' }
 };
+const defaultPersonalization = { scriptureSize: 'medium', compactCards: false, reduceMotion: false };
 const configuredApiOrigin = window.ROOTED_API_BASE
   || (window.location.hostname === 'rooted-goal-blueprint.onrender.com'
     ? 'https://rooted-goal-blueprint-api.onrender.com'
@@ -25,7 +34,8 @@ const state = {
   calendarMode: 'month',
   calendarDate: startOfMonth(new Date()),
   selectedDate: dateKey(new Date()),
-  scriptureOffset: Math.floor(Math.random() * 100)
+  scriptureOffset: Math.floor(Math.random() * 100),
+  personalization: { ...defaultPersonalization }
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -247,9 +257,9 @@ function renderDashboard() {
     tab.setAttribute('aria-selected', String(selected));
   });
   $$('.mobile-nav-button').forEach((button) => {
-    button.classList.toggle('is-active', button.dataset.view === 'calendar'
-      ? state.view === 'calendar'
-      : state.view === 'dashboard' && button.dataset.focus === state.focus);
+    button.classList.toggle('is-active', button.dataset.view === 'dashboard'
+      ? state.view === 'dashboard' && button.dataset.focus === state.focus
+      : state.view === button.dataset.view);
   });
   renderStats();
   $('#goal-count').textContent = state.goals.length;
@@ -352,6 +362,15 @@ function renderCalendar() {
   renderAgenda();
 }
 
+function renderPersonalization() {
+  $('#scripture-size').value = state.personalization.scriptureSize;
+  $('#compact-cards').checked = state.personalization.compactCards;
+  $('#reduce-motion').checked = state.personalization.reduceMotion;
+  $$('input[name="color-theme"]').forEach((input) => {
+    input.checked = input.value === (document.documentElement.dataset.theme || 'light');
+  });
+}
+
 function renderView() {
   document.body.dataset.view = state.view;
   $$('.view-panel').forEach((panel) => panel.classList.add('hidden'));
@@ -365,6 +384,7 @@ function renderView() {
   if (state.view === 'dashboard') renderDashboard();
   if (state.view === 'calendar') renderCalendar();
   if (state.view === 'goals') renderAllGoals();
+  if (state.view === 'personalization') renderPersonalization();
 }
 
 function render() {
@@ -937,15 +957,27 @@ function bindEvents() {
     state.scriptureOffset++;
     renderDailyScripture();
   });
-  $('#theme-picker').addEventListener('change', (event) => {
-    const theme = event.target.value;
-    applyTheme(theme);
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch (error) {
-      console.error('Could not save appearance preference:', error);
-      showToast('Your appearance preference could not be saved.');
-    }
+  $('#theme-options').addEventListener('change', (event) => {
+    if (event.target.name !== 'color-theme' || !themes[event.target.value]) return;
+    applyTheme(event.target.value);
+    saveThemePreference(event.target.value);
+  });
+  ['#scripture-size', '#compact-cards', '#reduce-motion'].forEach((selector) => {
+    $(selector).addEventListener('change', () => {
+      state.personalization.scriptureSize = $('#scripture-size').value;
+      state.personalization.compactCards = $('#compact-cards').checked;
+      state.personalization.reduceMotion = $('#reduce-motion').checked;
+      applyPersonalization();
+      savePersonalization();
+    });
+  });
+  $('#reset-personalization').addEventListener('click', () => {
+    state.personalization = { ...defaultPersonalization };
+    applyTheme('light');
+    applyPersonalization();
+    renderPersonalization();
+    saveThemePreference('light');
+    savePersonalization();
   });
   $('#mobile-menu').addEventListener('click', () => $('#sidebar').classList.toggle('sidebar-open'));
 }
@@ -953,9 +985,55 @@ function bindEvents() {
 function applyTheme(theme) {
   if (!themes[theme]) return;
   document.documentElement.dataset.theme = theme;
-  $('#theme-picker').value = theme;
-  $('#theme-picker').title = `Color theme: ${themes[theme].label}.`;
+  $$('input[name="color-theme"]').forEach((input) => {
+    input.checked = input.value === theme;
+  });
   document.querySelector('meta[name="theme-color"]').content = themes[theme].color;
+}
+
+function saveThemePreference(theme) {
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch (error) {
+    console.error('Could not save appearance preference:', error);
+    showToast('Your appearance preference could not be saved.');
+  }
+}
+
+function readPersonalization() {
+  try {
+    const saved = localStorage.getItem(PERSONALIZATION_KEY);
+    if (!saved) return { ...defaultPersonalization };
+    const parsed = JSON.parse(saved);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Saved personalization settings are invalid.');
+    }
+    return {
+      scriptureSize: ['small', 'medium', 'large'].includes(parsed.scriptureSize)
+        ? parsed.scriptureSize
+        : defaultPersonalization.scriptureSize,
+      compactCards: parsed.compactCards === true,
+      reduceMotion: parsed.reduceMotion === true
+    };
+  } catch (error) {
+    console.error('Could not read personalization settings:', error);
+    return { ...defaultPersonalization };
+  }
+}
+
+function applyPersonalization() {
+  document.documentElement.dataset.scriptureSize = state.personalization.scriptureSize;
+  document.documentElement.dataset.reducedMotion = String(state.personalization.reduceMotion);
+  $('#app-layout').dataset.density = state.personalization.compactCards ? 'compact' : 'comfortable';
+}
+
+function savePersonalization() {
+  try {
+    localStorage.setItem(PERSONALIZATION_KEY, JSON.stringify(state.personalization));
+  } catch (error) {
+    console.error('Could not save personalization settings:', error);
+    showToast('Your personalization settings could not be saved.');
+  }
 }
 
 async function initialize() {
@@ -966,7 +1044,9 @@ async function initialize() {
   } catch (error) {
     console.error('Could not read appearance preference:', error);
   }
+  state.personalization = readPersonalization();
   applyTheme(theme);
+  applyPersonalization();
   $('#today-label').textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date()).toUpperCase();
   setAuthMode('login');
   bindEvents();

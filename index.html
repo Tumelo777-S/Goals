@@ -37,6 +37,7 @@
         <button class="nav-item is-active" data-view="dashboard"><span class="nav-icon">⌂</span>Overview</button>
         <button class="nav-item" data-view="calendar"><span class="nav-icon">▦</span>Calendar</button>
         <button class="nav-item" data-view="goals"><span class="nav-icon">☷</span>All goals <span class="nav-count" id="goal-count">0</span></button>
+        <button class="nav-item" data-view="personalization"><span class="nav-icon">⚙</span>Personalization</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="profile-chip"><span><strong id="account-email"></strong><small>Signed in</small></span></div>
@@ -49,14 +50,6 @@
         <button class="mobile-brand" id="mobile-menu" aria-label="Open navigation">r.</button>
         <div class="breadcrumbs">MY SPACE <span>/</span> <strong id="breadcrumb-current">OVERVIEW</strong></div>
         <div class="topbar-actions">
-          <select class="theme-picker" id="theme-picker" aria-label="Choose color theme" title="Choose color theme">
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-            <option value="paper">Paper</option>
-            <option value="sage">Sage</option>
-            <option value="ocean">Ocean</option>
-            <option value="rose">Rose</option>
-          </select>
           <div class="export-wrap"><button class="icon-button" id="export-button" title="Export backup" aria-label="Export backup" aria-expanded="false">↥</button><div class="export-menu hidden" id="export-menu"><button id="export-json">Download JSON</button><button id="export-csv">Download CSV</button></div></div>
           <button class="icon-button" id="import-button" title="Import backup" aria-label="Import backup">↧</button>
           <button class="icon-button" id="print-button" title="Print blueprint or save as PDF" aria-label="Print blueprint or save as PDF">▤</button>
@@ -73,7 +66,7 @@
       <section class="scripture-banner" aria-label="Daily scripture encouragement">
         <div class="banner-copy"><span class="eyebrow">SCRIPTURE FOR TODAY</span><p id="daily-scripture">Add a scripture to an active goal.</p><span id="daily-reference"></span></div>
         <span class="banner-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.75h10a1 1 0 0 1 1 1V21l-6-4-6 4V5.75a1 1 0 0 1 1-1Z"></path></svg></span>
-        <button class="banner-refresh" id="refresh-scripture" title="Show another scripture" aria-label="Show another scripture">↻</button>
+        <button class="banner-refresh" id="refresh-scripture" title="Show another scripture" aria-label="Show another scripture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3L3 11m0-7v7h7m-6 2a8 8 0 0 0 14.9 3L21 13m0 7v-7h-7"></path></svg></button>
         <div class="banner-sun" aria-hidden="true"></div>
       </section>
 
@@ -107,6 +100,37 @@
         <div class="list-summary" id="list-summary"></div><div id="all-goals" class="goal-grid"></div>
       </section>
 
+      <section class="view-panel hidden" id="personalization-view" aria-labelledby="personalization-heading">
+        <div class="page-heading"><div><h1 id="personalization-heading">Personalization</h1><p>Make Rooted feel like your space.</p></div></div>
+        <section class="personalization-section" aria-labelledby="theme-heading">
+          <div class="section-title-row"><div><p class="eyebrow">MAKE IT YOURS</p><h2 id="theme-heading">Color theme</h2></div></div>
+          <div class="theme-options" id="theme-options" role="radiogroup" aria-labelledby="theme-heading">
+            <label class="theme-option"><input type="radio" name="color-theme" value="light"><span class="theme-swatch" style="--swatch:#ff3d4d"></span><span>Light</span></label>
+            <label class="theme-option"><input type="radio" name="color-theme" value="dark"><span class="theme-swatch" style="--swatch:#ff5260"></span><span>Dark</span></label>
+            <label class="theme-option"><input type="radio" name="color-theme" value="paper"><span class="theme-swatch" style="--swatch:#c6494c"></span><span>Paper</span></label>
+            <label class="theme-option"><input type="radio" name="color-theme" value="sage"><span class="theme-swatch" style="--swatch:#54775f"></span><span>Sage</span></label>
+            <label class="theme-option"><input type="radio" name="color-theme" value="ocean"><span class="theme-swatch" style="--swatch:#317b91"></span><span>Ocean</span></label>
+            <label class="theme-option"><input type="radio" name="color-theme" value="rose"><span class="theme-swatch" style="--swatch:#b74f68"></span><span>Rose</span></label>
+            <label class="theme-option"><input type="radio" name="color-theme" value="lavender"><span class="theme-swatch" style="--swatch:#7561a8"></span><span>Lavender</span></label>
+            <label class="theme-option"><input type="radio" name="color-theme" value="violet"><span class="theme-swatch" style="--swatch:#6948b5"></span><span>Violet</span></label>
+            <label class="theme-option"><input type="radio" name="color-theme" value="plum"><span class="theme-swatch" style="--swatch:#8b4e7e"></span><span>Plum</span></label>
+            <label class="theme-option"><input type="radio" name="color-theme" value="beige"><span class="theme-swatch" style="--swatch:#a87950"></span><span>Beige</span></label>
+            <label class="theme-option"><input type="radio" name="color-theme" value="sand"><span class="theme-swatch" style="--swatch:#8e6543"></span><span>Sand</span></label>
+            <label class="theme-option"><input type="radio" name="color-theme" value="mint"><span class="theme-swatch" style="--swatch:#347760"></span><span>Mint</span></label>
+            <label class="theme-option"><input type="radio" name="color-theme" value="sky"><span class="theme-swatch" style="--swatch:#367da7"></span><span>Sky</span></label>
+          </div>
+        </section>
+        <section class="personalization-section" aria-labelledby="reading-heading">
+          <div class="section-title-row"><div><p class="eyebrow">READING &amp; LAYOUT</p><h2 id="reading-heading">Your preferences</h2></div></div>
+          <div class="preference-grid">
+            <label class="field preference-card"><span>Scripture text size</span><select id="scripture-size"><option value="small">Small</option><option value="medium">Comfortable</option><option value="large">Large</option></select></label>
+            <label class="preference-toggle"><input type="checkbox" id="compact-cards"><span><strong>Compact cards</strong><small>Use tighter spacing to see more of your goals at once.</small></span></label>
+            <label class="preference-toggle"><input type="checkbox" id="reduce-motion"><span><strong>Reduce motion</strong><small>Minimize interface animations and transitions.</small></span></label>
+          </div>
+          <button class="button button-outline" id="reset-personalization" type="button">Reset to defaults</button>
+        </section>
+      </section>
+
       <footer class="app-footer"><span>Rooted in purpose, growing in grace.</span><span>Your goals are private to your account.</span></footer>
     </main>
   </div>
@@ -114,6 +138,7 @@
     <button class="mobile-nav-button is-active" data-view="dashboard" data-focus="month"><span>◷</span><small>Month</small></button>
     <button class="mobile-nav-button" data-view="dashboard" data-focus="year"><span>▤</span><small>Year</small></button>
     <button class="mobile-nav-button" data-view="calendar"><span>▦</span><small>Calendar</small></button>
+    <button class="mobile-nav-button" data-view="personalization"><span>⚙</span><small>Personalize</small></button>
   </nav>
 
   <dialog class="goal-dialog" id="goal-dialog" aria-labelledby="dialog-title">
