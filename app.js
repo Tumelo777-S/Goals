@@ -17,6 +17,13 @@ const themes = {
   sky: { label: 'Sky', color: '#f0f6fb' }
 };
 const defaultPersonalization = { scriptureSize: 'medium', compactCards: false, reduceMotion: false };
+const growthBadges = [
+  { name: 'First Bloom', icon: '🌱', points: 10 },
+  { name: 'Steady Roots', icon: '🌿', points: 60 },
+  { name: 'Faithful Flourish', icon: '🌼', points: 150 },
+  { name: 'Harvest Heart', icon: '🧺', points: 300 },
+  { name: 'Radiant Legacy', icon: '🏆', points: 600 }
+];
 const configuredApiOrigin = window.ROOTED_API_BASE
   || (window.location.hostname === 'rooted-goal-blueprint.onrender.com'
     ? 'https://rooted-goal-blueprint-api.onrender.com'
@@ -201,6 +208,50 @@ function renderStats() {
     </article>`).join('');
 }
 
+function growthProgress() {
+  const completedSteps = state.goals.reduce((total, goal) =>
+    total + (Array.isArray(goal.steps) ? goal.steps.filter((step) => step.done).length : 0), 0);
+  const completedGoals = state.goals.filter((goal) => goal.status === 'Completed').length;
+  const points = completedSteps * 10 + completedGoals * 50 +
+    Math.floor(completedSteps / 5) * 20 + Math.floor(completedGoals / 3) * 40;
+  const badges = growthBadges.map((badge) => ({ ...badge, earned: points >= badge.points }));
+  return { completedSteps, completedGoals, points, badges };
+}
+
+function renderAchievements() {
+  const progress = growthProgress();
+  const earned = progress.badges.filter((badge) => badge.earned);
+  const nextBadge = progress.badges.find((badge) => !badge.earned);
+  const previousThreshold = earned.length ? earned[earned.length - 1].points : 0;
+  const percentage = nextBadge
+    ? Math.min(100, Math.round(((progress.points - previousThreshold) / (nextBadge.points - previousThreshold)) * 100))
+    : 100;
+
+  $('#growth-points').textContent = progress.points.toLocaleString();
+  $('#achievement-summary').textContent = `${progress.completedSteps} action milestones and ${progress.completedGoals} completed ${progress.completedGoals === 1 ? 'goal' : 'goals'} celebrated.`;
+  $('#next-badge-label').textContent = nextBadge ? `Next badge: ${nextBadge.name}` : 'Every badge earned!';
+  $('#next-badge-points').textContent = nextBadge ? `${nextBadge.points - progress.points} points to go` : 'Collection complete';
+  $('#badge-progress').setAttribute('aria-valuenow', String(percentage));
+  $('#badge-progress-fill').style.width = `${percentage}%`;
+  $('#badge-grid').innerHTML = progress.badges.map((badge) => `
+    <div class="badge-item ${badge.earned ? 'is-earned' : 'is-locked'}" aria-label="${escapeHTML(badge.name)}: ${badge.earned ? 'earned' : `${badge.points} points required`}">
+      <span class="badge-mark" aria-hidden="true">${badge.icon}</span>
+      <strong>${escapeHTML(badge.name)}</strong>
+      <small>${badge.earned ? 'Earned' : `${badge.points} pts`}</small>
+    </div>`).join('');
+}
+
+function celebrateMilestone(previousProgress, message) {
+  const currentProgress = growthProgress();
+  const newlyEarned = currentProgress.badges.filter((badge) =>
+    badge.earned && !previousProgress.badges.some((previous) => previous.name === badge.name && previous.earned)
+  );
+  const earnedBadges = newlyEarned.length
+    ? ` Badge unlocked: ${newlyEarned.map((badge) => badge.name).join(', ')}!`
+    : '';
+  showToast(`${message} +${currentProgress.points - previousProgress.points} growth points.${earnedBadges}`);
+}
+
 function renderGoalCard(goal) {
   const progress = goalProgress(goal);
   const steps = Array.isArray(goal.steps) ? goal.steps : [];
@@ -260,6 +311,9 @@ function renderDashboard() {
     button.classList.toggle('is-active', button.dataset.view === 'dashboard'
       ? state.view === 'dashboard' && button.dataset.focus === state.focus
       : state.view === button.dataset.view);
+  });
+  $$('.quick-nav-button').forEach((button) => {
+    button.classList.toggle('is-active', button.dataset.view === state.view);
   });
   renderStats();
   $('#goal-count').textContent = state.goals.length;
@@ -380,6 +434,9 @@ function renderView() {
     button.classList.toggle('is-active', button.dataset.view === state.view &&
       (state.view !== 'dashboard' || button.dataset.focus === state.focus));
   });
+  $$('.quick-nav-button').forEach((button) => {
+    button.classList.toggle('is-active', button.dataset.view === state.view);
+  });
   $('#breadcrumb-current').textContent = state.view.toUpperCase();
   if (state.view === 'dashboard') renderDashboard();
   if (state.view === 'calendar') renderCalendar();
@@ -389,6 +446,7 @@ function renderView() {
 
 function render() {
   $('#goal-count').textContent = state.goals.length;
+  renderAchievements();
   renderView();
   renderDailyScripture();
 }
@@ -431,6 +489,7 @@ function createId() {
 async function saveGoalFromForm(event) {
   event.preventDefault();
   if (!$('#goal-form').reportValidity()) return;
+  const previousProgress = growthProgress();
   const id = $('#goal-id').value;
   const previous = id ? findGoal(id) : null;
   const goal = {
@@ -459,15 +518,23 @@ async function saveGoalFromForm(event) {
   }
   goalDialog.close();
   render();
-  showToast(previous ? 'Your goal has been updated.' : 'A new intention has been added.');
+  if (growthProgress().points > previousProgress.points) {
+    celebrateMilestone(previousProgress, 'Milestone complete!');
+  } else {
+    showToast(previous ? 'Your goal has been updated.' : 'A new intention has been added.');
+  }
 }
 
 async function updateStep(id, index, done) {
   const goal = findGoal(id);
   if (!goal || !goal.steps?.[index]) return;
+  const previousProgress = growthProgress();
   goal.steps[index].done = done;
-  await persistGoals();
+  const saved = await persistGoals();
   render();
+  if (saved && done && growthProgress().points > previousProgress.points) {
+    celebrateMilestone(previousProgress, 'Action step complete!');
+  }
 }
 
 async function duplicateGoal(id) {
@@ -628,7 +695,7 @@ function importGoals(file) {
 
 function changeView(view) {
   state.view = view;
-  $('#sidebar').classList.remove('sidebar-open');
+  setSidebarOpen(false);
   renderView();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -636,12 +703,15 @@ function changeView(view) {
 async function completeGoal(id) {
   const goal = findGoal(id);
   if (!goal) return;
+  const previousProgress = growthProgress();
   goal.status = 'Completed';
   goal.progress = 100;
   if (Array.isArray(goal.steps)) goal.steps = goal.steps.map((step) => ({ ...step, done: true }));
   const saved = await persistGoals();
   render();
-  if (saved) showToast('Goal marked complete.');
+  if (saved && growthProgress().points > previousProgress.points) {
+    celebrateMilestone(previousProgress, 'Goal complete!');
+  }
 }
 
 function setAuthFeedback(message, success = false) {
@@ -800,10 +870,17 @@ function bindEvents() {
     $('#legacy-import-banner').hidden = true;
   });
 
-  $$('.nav-item[data-view]').forEach((item) => item.addEventListener('click', () => changeView(item.dataset.view)));
+  $$('.nav-item[data-view]').forEach((item) => item.addEventListener('click', () => {
+    changeView(item.dataset.view);
+    setSidebarOpen(false);
+  }));
+  $$('.quick-nav-button').forEach((item) => item.addEventListener('click', () => {
+    changeView(item.dataset.view);
+  }));
   $$('.mobile-nav-button').forEach((item) => item.addEventListener('click', () => {
     if (item.dataset.focus) state.focus = item.dataset.focus;
     changeView(item.dataset.view);
+    setSidebarOpen(false);
   }));
   $$('.focus-tab').forEach((tab) => tab.addEventListener('click', () => {
     state.focus = tab.dataset.focus;
@@ -957,6 +1034,23 @@ function bindEvents() {
     state.scriptureOffset++;
     renderDailyScripture();
   });
+  const scriptureDialog = $('#scripture-dialog');
+  const openScriptureDialog = () => {
+    $('#expanded-scripture').textContent = $('#daily-scripture').textContent;
+    $('#expanded-reference').textContent = $('#daily-reference').textContent;
+    scriptureDialog.showModal();
+  };
+  $('#scripture-card').addEventListener('click', openScriptureDialog);
+  $('#scripture-card').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openScriptureDialog();
+    }
+  });
+  $('#scripture-dialog-close').addEventListener('click', () => scriptureDialog.close());
+  scriptureDialog.addEventListener('click', (event) => {
+    if (event.target === scriptureDialog) scriptureDialog.close();
+  });
   $('#theme-options').addEventListener('change', (event) => {
     if (event.target.name !== 'color-theme' || !themes[event.target.value]) return;
     applyTheme(event.target.value);
@@ -979,7 +1073,25 @@ function bindEvents() {
     saveThemePreference('light');
     savePersonalization();
   });
-  $('#mobile-menu').addEventListener('click', () => $('#sidebar').classList.toggle('sidebar-open'));
+  $('#mobile-menu').addEventListener('click', () => {
+    setSidebarOpen(!$('#sidebar').classList.contains('sidebar-open'));
+  });
+  $('#sidebar-backdrop').addEventListener('click', () => setSidebarOpen(false));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setSidebarOpen(false);
+  });
+}
+
+function setSidebarOpen(open) {
+  const sidebar = $('#sidebar');
+  if (sidebar.classList.contains('sidebar-open') === open) return;
+  sidebar.classList.toggle('sidebar-open', open);
+  $('#sidebar-backdrop').classList.toggle('hidden', !open);
+  $('#mobile-menu').setAttribute('aria-expanded', String(open));
+  $('#mobile-menu').setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+  document.body.classList.toggle('sidebar-open', open);
+  if (open) $('.nav-item[data-view]', sidebar).focus();
+  else $('#mobile-menu').focus();
 }
 
 function applyTheme(theme) {

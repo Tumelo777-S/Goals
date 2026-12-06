@@ -30,7 +30,7 @@
   </section>
 
   <div class="app-layout" id="app-layout" hidden>
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="Navigation sidebar">
       <a class="brand" href="#" aria-label="Rooted home"><span class="brand-mark">r.</span><span>rooted<span class="brand-period">.</span></span></a>
       <p class="side-label">YOUR BLUEPRINT</p>
       <nav class="side-nav" aria-label="Main navigation">
@@ -44,10 +44,13 @@
         <button class="text-button account-logout" id="logout-button" type="button">Sign out</button>
       </div>
     </aside>
+    <button class="sidebar-backdrop hidden" id="sidebar-backdrop" type="button" aria-label="Close navigation"></button>
 
     <main class="main-content">
       <header class="topbar">
-        <button class="mobile-brand" id="mobile-menu" aria-label="Open navigation">r.</button>
+        <button class="menu-button" id="mobile-menu" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+        </button>
         <div class="breadcrumbs">MY SPACE <span>/</span> <strong id="breadcrumb-current">OVERVIEW</strong></div>
         <div class="topbar-actions">
           <div class="export-wrap"><button class="icon-button" id="export-button" title="Export backup" aria-label="Export backup" aria-expanded="false">↥</button><div class="export-menu hidden" id="export-menu"><button id="export-json">Download JSON</button><button id="export-csv">Download CSV</button></div></div>
@@ -56,6 +59,12 @@
           <input type="file" id="import-file" accept=".json,.csv,application/json,text/csv" hidden>
         </div>
       </header>
+      <nav class="quick-nav" aria-label="Primary navigation">
+        <button class="quick-nav-button is-active" data-view="dashboard" type="button">Overview</button>
+        <button class="quick-nav-button" data-view="calendar" type="button">Calendar</button>
+        <button class="quick-nav-button" data-view="goals" type="button">All goals</button>
+        <button class="quick-nav-button" data-view="personalization" type="button">Personalization</button>
+      </nav>
 
       <section class="legacy-import-banner" id="legacy-import-banner" hidden aria-labelledby="legacy-import-heading">
         <div><strong id="legacy-import-heading">Goals saved in this browser</strong><p id="legacy-import-count"></p></div>
@@ -63,12 +72,14 @@
         <button class="text-button" id="legacy-import-dismiss" type="button">Not now</button>
       </section>
 
-      <section class="scripture-banner" aria-label="Daily scripture encouragement">
-        <div class="banner-copy"><span class="eyebrow">SCRIPTURE FOR TODAY</span><p id="daily-scripture">Add a scripture to an active goal.</p><span id="daily-reference"></span></div>
-        <span class="banner-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.75h10a1 1 0 0 1 1 1V21l-6-4-6 4V5.75a1 1 0 0 1 1-1Z"></path></svg></span>
-        <button class="banner-refresh" id="refresh-scripture" title="Show another scripture" aria-label="Show another scripture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3L3 11m0-7v7h7m-6 2a8 8 0 0 0 14.9 3L21 13m0 7v-7h-7"></path></svg></button>
-        <div class="banner-sun" aria-hidden="true"></div>
-      </section>
+      <div class="scripture-card-wrap">
+        <section class="scripture-banner" id="scripture-card" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Expand today's scripture">
+          <div class="banner-copy"><span class="eyebrow">SCRIPTURE FOR TODAY</span><p id="daily-scripture">Add a scripture to an active goal.</p><span id="daily-reference"></span></div>
+          <span class="banner-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.75h10a1 1 0 0 1 1 1V21l-6-4-6 4V5.75a1 1 0 0 1 1-1Z"></path></svg></span>
+          <div class="banner-sun" aria-hidden="true"></div>
+        </section>
+        <button class="banner-refresh" id="refresh-scripture" type="button" title="Show another scripture" aria-label="Show another scripture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3L3 11m0-7v7h7m-6 2a8 8 0 0 0 14.9 3L21 13m0 7v-7h-7"></path></svg></button>
+      </div>
 
       <section class="view-panel" id="dashboard-view">
         <div class="welcome-row">
@@ -79,6 +90,18 @@
           <button class="focus-tab" data-focus="year" role="tab" aria-selected="false">Yearly blueprint</button>
         </div>
         <div class="stats-grid" id="stats-grid"></div>
+        <section class="achievement-card" aria-labelledby="achievement-title">
+          <div class="achievement-heading">
+            <div><p class="eyebrow">LITTLE STEPS, LOVELY GROWTH</p><h2 id="achievement-title">Your growth badges</h2><p id="achievement-summary"></p></div>
+            <div class="achievement-score"><strong id="growth-points">0</strong><span>growth points</span></div>
+          </div>
+          <div class="badge-progress-wrap">
+            <div class="badge-progress-label"><span id="next-badge-label"></span><strong id="next-badge-points"></strong></div>
+            <div class="progress-track" id="badge-progress" role="progressbar" aria-label="Progress toward next badge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="badge-progress-fill"></span></div>
+            <small>Earn 10 points per action step, 50 per finished goal, plus bonuses for every 5 steps and 3 goals completed.</small>
+          </div>
+          <div class="badge-grid" id="badge-grid" aria-label="Badge collection"></div>
+        </section>
         <div class="section-title-row"><div><p class="eyebrow" id="focus-eyebrow">YOUR MONTHLY FOCUS</p><h2 id="focus-title">Goals to grow into</h2></div><button class="text-button" id="view-all-goals">View all goals <span>→</span></button></div>
         <div id="dashboard-goals" class="goal-grid"></div>
         <section class="next-step-card" id="empty-invite">
@@ -135,9 +158,9 @@
     </main>
   </div>
   <nav class="mobile-bottom-nav" aria-label="Quick navigation">
-    <button class="mobile-nav-button is-active" data-view="dashboard" data-focus="month"><span>◷</span><small>Month</small></button>
-    <button class="mobile-nav-button" data-view="dashboard" data-focus="year"><span>▤</span><small>Year</small></button>
+    <button class="mobile-nav-button is-active" data-view="dashboard" data-focus="month"><span>⌂</span><small>Overview</small></button>
     <button class="mobile-nav-button" data-view="calendar"><span>▦</span><small>Calendar</small></button>
+    <button class="mobile-nav-button" data-view="goals"><span>☷</span><small>Goals</small></button>
     <button class="mobile-nav-button" data-view="personalization"><span>⚙</span><small>Personalize</small></button>
   </nav>
 
@@ -168,6 +191,11 @@
   </dialog>
 
   <dialog class="reflection-dialog" id="reflection-dialog" aria-labelledby="reflection-title"><form id="reflection-form" method="dialog"><div class="dialog-header"><div><p class="eyebrow">PAUSE AND NOTICE</p><h2 id="reflection-title">Reflections &amp; prayer</h2></div><button type="button" class="icon-button reflection-close" aria-label="Close">×</button></div><p class="reflection-goal-title" id="reflection-goal-title"></p><label class="field"><span>Your reflection</span><textarea id="reflection-text" rows="8" placeholder="Answered prayers, lessons learned, obstacles overcome..."></textarea></label><div class="dialog-actions"><button type="button" class="button button-quiet reflection-close">Cancel</button><button type="submit" class="button button-primary">Save reflection</button></div></form></dialog>
+
+  <dialog class="scripture-dialog" id="scripture-dialog" aria-labelledby="scripture-dialog-title">
+    <div class="dialog-header"><div><p class="eyebrow">SCRIPTURE FOR TODAY</p><h2 id="scripture-dialog-title">A moment to reflect</h2></div><button type="button" class="icon-button" id="scripture-dialog-close" aria-label="Close scripture">×</button></div>
+    <p id="expanded-scripture"></p><strong id="expanded-reference"></strong>
+  </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
