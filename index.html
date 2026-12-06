@@ -76,7 +76,7 @@
 
       <div class="scripture-card-wrap">
         <section class="scripture-banner" id="scripture-card" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Expand today's scripture">
-          <div class="banner-copy"><span class="eyebrow">SCRIPTURE FOR TODAY</span><p id="daily-scripture">Add a scripture to an active goal.</p><span id="daily-reference"></span></div>
+          <div class="banner-copy"><span class="eyebrow">SCRIPTURE FOR TODAY</span><strong class="scripture-reference" id="daily-reference"></strong><p id="daily-scripture">Add a scripture to an active goal.</p></div>
           <span class="banner-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.75h10a1 1 0 0 1 1 1V21l-6-4-6 4V5.75a1 1 0 0 1 1-1Z"></path></svg></span>
           <div class="banner-sun" aria-hidden="true"></div>
         </section>
@@ -185,7 +185,10 @@
           <label class="field"><span>Quarter</span><select id="goal-quarter"><option value="">No quarter</option><option>Q1</option><option>Q2</option><option>Q3</option><option>Q4</option></select></label>
           <label class="field"><span>Frequency</span><select id="goal-frequency"><option value="once">One-time</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
           <label class="field full-field"><span>Where</span><input id="goal-where" list="where-suggestions" placeholder="Faith, home, career..."><datalist id="where-suggestions"><option value="Faith"><option value="Home"><option value="Career"><option value="Church"><option value="Health"><option value="Relationships"><option value="Personal"></datalist></label>
-          <label class="field full-field"><span>NKJV Scripture (reference and full verse)</span><textarea id="goal-scripture" rows="5" placeholder="Paste the complete NKJV verse and its reference"></textarea></label>
+          <label class="field"><span>Book</span><input id="goal-scripture-book" maxlength="60" placeholder="e.g. John"></label>
+          <label class="field"><span>Chapter</span><input id="goal-scripture-chapter" type="number" min="1" max="150" step="1" placeholder="e.g. 3"></label>
+          <label class="field"><span>Verse</span><input id="goal-scripture-verse" maxlength="30" placeholder="e.g. 16 or 16-18"></label>
+          <label class="field full-field"><span>Word (verse text)</span><textarea id="goal-scripture-text" rows="5" maxlength="8000" placeholder="Enter the complete NKJV verse text"></textarea></label>
           <label class="field"><span>Status</span><select id="goal-status"><option>Not Started</option><option>In Progress</option><option>Completed</option><option>Paused</option></select></label>
           <label class="field progress-field"><span>Progress <strong id="progress-value">0%</strong></span><input type="range" id="goal-progress" min="0" max="100" value="0"><small id="progress-hint"></small></label>
         </div>
@@ -198,7 +201,7 @@
 
   <dialog class="scripture-dialog" id="scripture-dialog" aria-labelledby="scripture-dialog-title">
     <div class="dialog-header"><div><p class="eyebrow">SCRIPTURE FOR TODAY</p><h2 id="scripture-dialog-title">A moment to reflect</h2></div><button type="button" class="icon-button" id="scripture-dialog-close" aria-label="Close scripture"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"></path></svg></button></div>
-    <p id="expanded-scripture"></p><strong id="expanded-reference"></strong>
+    <strong id="expanded-reference" class="scripture-reference"></strong><p id="expanded-scripture"></p>
   </dialog>
 
   <dialog class="badge-dialog" id="badge-dialog" aria-labelledby="badge-dialog-title">

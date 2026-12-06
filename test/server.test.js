@@ -52,6 +52,10 @@ test('accounts only read and update their own goals', async () => {
     why: 'Practice patience',
     where: 'Home',
     scripture: '',
+    scriptureBook: 'John',
+    scriptureChapter: '3',
+    scriptureVerse: '16',
+    scriptureText: 'For God so loved the world.',
     status: 'Not Started',
     progress: 0,
     steps: [],
@@ -94,9 +98,26 @@ test('accounts only read and update their own goals', async () => {
 
   const secondGoals = await secondUser.get('/api/goals');
   assert.deepEqual(secondGoals.body.goals, []);
+  const legacyGoal = { ...goal };
+  delete legacyGoal.scriptureBook;
+  delete legacyGoal.scriptureChapter;
+  delete legacyGoal.scriptureVerse;
+  delete legacyGoal.scriptureText;
+  const legacySave = await secondUser
+    .put('/api/goals')
+    .set('Origin', origin)
+    .send({ goals: [legacyGoal] });
+  assert.equal(legacySave.status, 200);
+  const legacyGoals = await secondUser.get('/api/goals');
+  assert.equal(legacyGoals.body.goals[0].scriptureBook, '');
+  assert.equal(legacyGoals.body.goals[0].scriptureText, '');
 
   const firstGoals = await firstUser.get('/api/goals');
   assert.deepEqual(firstGoals.body.goals.map((item) => item.id), ['goal-one']);
+  assert.equal(firstGoals.body.goals[0].scriptureBook, 'John');
+  assert.equal(firstGoals.body.goals[0].scriptureChapter, '3');
+  assert.equal(firstGoals.body.goals[0].scriptureVerse, '16');
+  assert.equal(firstGoals.body.goals[0].scriptureText, 'For God so loved the world.');
 
   const signedOut = await firstUser
     .post('/api/auth/logout')

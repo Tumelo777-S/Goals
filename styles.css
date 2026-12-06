@@ -517,8 +517,10 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 .goal-menu button { display: block; width: 100%; padding: 8px; border: 0; border-radius: 5px; background: transparent; color: var(--ink); cursor: pointer; text-align: left; font-size: 11px; }
 .goal-menu button:hover { background: var(--surface-soft); }
 .goal-menu button:last-child { color: #b45b52; }
-.goal-scripture { display: flex; gap: 8px; margin: 14px 0 0; padding: 12px 13px; border-left: 2px solid var(--accent); border-radius: 0 10px 10px 0; background: var(--accent-wash); color: var(--ink); font-family: var(--serif); font-size: 12px; font-style: italic; line-height: 1.6; }
-.goal-scripture span { flex: 0 0 auto; color: var(--accent); font-family: var(--sans); font-size: 15px; font-style: normal; }
+.goal-scripture { display: flex; align-items: flex-start; gap: 8px; margin: 14px 0 0; padding: 12px 13px; border-left: 2px solid var(--accent); border-radius: 0 10px 10px 0; background: var(--accent-wash); color: var(--ink); font-family: var(--serif); font-size: 12px; line-height: 1.6; }
+.goal-scripture-copy { display: grid; gap: 4px; min-width: 0; }
+.goal-scripture-copy strong { color: var(--ink-strong); font-family: var(--sans); font-size: 11px; font-style: normal; }
+.goal-scripture-copy span { color: var(--ink); font-style: italic; white-space: pre-wrap; }
 .goal-scripture svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
 .card-steps { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
 .steps-heading { display: flex; justify-content: space-between; margin-bottom: 6px; color: var(--muted); font-size: 10px; font-weight: 600; }
@@ -614,11 +616,14 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 .app-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; margin-top: 39px; padding: 17px 0 0; border-top: 1px solid var(--line); color: var(--faint); font-size: 9px; }
 
 .goal-dialog, .reflection-dialog { position: fixed; inset: 0 0 0 auto; width: min(590px, 96vw); height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 20px 0 0 20px; background: var(--surface); color: var(--ink); box-shadow: 0 25px 80px rgba(0, 0, 0, .2); }
-.scripture-dialog { width: min(850px, calc(100vw - 32px)); max-height: min(88dvh, 760px); margin: auto; padding: 30px; overflow: auto; border: 1px solid rgba(255,255,255,.3); border-radius: 20px; background: radial-gradient(ellipse at 82% 18%, rgba(245, 188, 126, .42), transparent 35%), var(--banner-background); color: #fff; box-shadow: 0 25px 80px rgba(0, 0, 0, .2); }
+.scripture-dialog { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: clamp(20px, 4vw, 48px); overflow: auto; border: 0; border-radius: 0; background: radial-gradient(ellipse at 82% 18%, rgba(245, 188, 126, .42), transparent 35%), var(--banner-background); color: #fff; box-shadow: none; }
 .scripture-dialog::backdrop { background: rgba(28, 37, 31, .62); backdrop-filter: blur(4px); }
 .scripture-dialog .dialog-header { align-items: center; }
 .scripture-dialog .eyebrow { margin: 0 0 8px; color: rgba(255,255,255,.76); }
 .scripture-dialog h2 { margin: 0; color: #fff; font-family: var(--serif); font-size: 24px; font-weight: 500; }
+.scripture-reference { display: block; color: inherit; font-size: 13px; font-weight: 700; }
+.banner-copy .scripture-reference { margin-bottom: 8px; color: rgba(255,255,255,.9); }
+.scripture-dialog .scripture-reference { margin-top: 20px; }
 .scripture-dialog > p { margin: 20px 0 14px; color: #fff; font-family: var(--serif); font-size: var(--scripture-text-size); line-height: 1.7; white-space: pre-wrap; }
 .scripture-dialog > strong { color: rgba(255,255,255,.78); font-size: 11px; }
 .scripture-dialog .icon-button { border-color: rgba(255,255,255,.35); background: rgba(20,25,22,.12); color: #fff; }
@@ -753,7 +758,6 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
   .filter-bar select { min-width: calc(50% - 4px); flex: 1; }
   .goal-dialog form, .reflection-dialog form { padding: 19px 16px; }
   .goal-dialog, .reflection-dialog { inset: auto 0 0; width: 100%; height: auto; max-height: 92dvh; border: 1px solid var(--line); border-bottom: 0; border-radius: 20px 20px 0 0; }
-  .scripture-dialog { width: calc(100vw - 20px); max-height: 86dvh; padding: 20px 16px; border-radius: 17px; }
   .badge-dialog { inset: auto 0 0; width: 100%; max-height: 82dvh; margin: auto 0 0; border-bottom: 0; border-radius: 20px 20px 0 0; }
   .goal-dialog[open], .reflection-dialog[open] { animation-name: sheet-in; }
   @keyframes sheet-in { from { transform: translateY(28px); opacity: .8; } to { transform: translateY(0); opacity: 1; } }

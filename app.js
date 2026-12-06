@@ -204,9 +204,20 @@ function goalsOnDate(key) {
   return sortedGoals(state.goals.filter((goal) => isGoalOnDate(goal, key)));
 }
 
+function scriptureReference(goal) {
+  const book = String(goal.scriptureBook || '').trim();
+  const chapter = String(goal.scriptureChapter || '').trim();
+  const verse = String(goal.scriptureVerse || '').trim();
+  return `${book}${chapter ? ` ${chapter}` : ''}${verse ? `:${verse}` : ''}`.trim();
+}
+
+function scriptureWords(goal) {
+  return String(goal.scriptureText || goal.scripture || '').trim();
+}
+
 function renderDailyScripture() {
   const scriptures = state.goals.filter((goal) =>
-    goal.status !== 'Completed' && String(goal.scripture || '').trim()
+    goal.status !== 'Completed' && (scriptureReference(goal) || scriptureWords(goal))
   );
   if (!scriptures.length) {
     $('#daily-scripture').textContent = 'Add a scripture to an active goal.';
@@ -214,8 +225,8 @@ function renderDailyScripture() {
     return;
   }
   const item = scriptures[state.scriptureOffset % scriptures.length];
-  $('#daily-scripture').textContent = item.scripture;
-  $('#daily-reference').textContent = item.title;
+  $('#daily-scripture').textContent = scriptureWords(item);
+  $('#daily-reference').textContent = scriptureReference(item);
 }
 
 function renderStats() {
@@ -356,7 +367,9 @@ function renderGoalCard(goal) {
             </label>`).join('')}
         </div>`).join('')}
     </div>` : '';
-  const scripture = goal.scripture ? `<p class="goal-scripture"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.75h10a1 1 0 0 1 1 1V21l-6-4-6 4V5.75a1 1 0 0 1 1-1Z"></path></svg></span>“${escapeHTML(goal.scripture)}”</p>` : '';
+  const reference = scriptureReference(goal);
+  const words = scriptureWords(goal);
+  const scripture = reference || words ? `<div class="goal-scripture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.75h10a1 1 0 0 1 1 1V21l-6-4-6 4V5.75a1 1 0 0 1 1-1Z"></path></svg><div class="goal-scripture-copy">${reference ? `<strong>${escapeHTML(reference)}</strong>` : ''}${words ? `<span>${escapeHTML(words)}</span>` : ''}</div></div>` : '';
   return `<article class="goal-card">
     <div class="goal-card-top"><div class="goal-card-tags">${goal.where ? `<span class="where-tag">${escapeHTML(goal.where)}</span>` : ''}<span class="goal-tag ${goal.timeframe === 'year' ? 'tag-year' : 'tag-month'}">${goal.timeframe === 'year' ? 'YEARLY' : 'THIS MONTH'}${goal.quarter ? ` · ${escapeHTML(goal.quarter)}` : ''}</span></div><div class="goal-card-tools"><span class="goal-date">${goal.date ? `${iconSvg('clock')}${escapeHTML(new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dateFromKey(goal.date)))}` : 'No date'}</span><span class="progress-ring" style="--progress:${progress * 3.6}deg" role="img" aria-label="${progress}% complete"><span>${progress}</span></span><button class="more-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="Goal actions">${iconSvg('more')}</button></div></div>
     <button class="goal-title-button" data-action="edit" data-id="${escapeHTML(goal.id)}"><h3>${escapeHTML(goal.title)}</h3></button>
@@ -420,7 +433,7 @@ function renderAllGoals() {
   const status = $('#filter-status').value;
   const where = $('#filter-where').value;
   const goals = sortedGoals(state.goals.filter((goal) => {
-    const searchText = [goal.title, goal.what, goal.why, goal.where, goal.scripture].join(' ').toLowerCase();
+    const searchText = [goal.title, goal.what, goal.why, goal.where, goal.scriptureBook, goal.scriptureChapter, goal.scriptureVerse, scriptureWords(goal)].join(' ').toLowerCase();
     return (!query || searchText.includes(query)) &&
       (timeframe === 'all' || goal.timeframe === timeframe) &&
       (status === 'all' || goal.status === status) &&
@@ -533,7 +546,8 @@ function render() {
 function openGoalDialog(goal = null) {
   $('#goal-form').reset();
   $('.advanced-fields').open = Boolean(goal && (
-    goal.quarter || goal.frequency !== 'once' || goal.where || goal.scripture ||
+    goal.quarter || goal.frequency !== 'once' || goal.where ||
+    goal.scriptureBook || goal.scriptureChapter || goal.scriptureVerse || goal.scriptureText || goal.scripture ||
     goal.status !== 'Not Started' || goalProgress(goal) > 0
   ));
   $('#goal-id').value = goal ? goal.id : '';
@@ -547,7 +561,10 @@ function openGoalDialog(goal = null) {
   $('#goal-frequency').value = goal?.frequency || 'once';
   $('#goal-why').value = goal?.why || '';
   $('#goal-where').value = goal?.where || '';
-  $('#goal-scripture').value = goal?.scripture || '';
+  $('#goal-scripture-book').value = goal?.scriptureBook || '';
+  $('#goal-scripture-chapter').value = goal?.scriptureChapter || '';
+  $('#goal-scripture-verse').value = goal?.scriptureVerse || '';
+  $('#goal-scripture-text').value = goal?.scriptureText || goal?.scripture || '';
   $('#goal-status').value = goal?.status || 'Not Started';
   $('#goal-progress').value = goal ? goalProgress(goal) : 0;
   $('#progress-value').textContent = `${$('#goal-progress').value}%`;
@@ -581,7 +598,11 @@ async function saveGoalFromForm(event) {
     frequency: $('#goal-frequency').value,
     why: $('#goal-why').value.trim(),
     where: $('#goal-where').value.trim(),
-    scripture: $('#goal-scripture').value.trim(),
+    scripture: '',
+    scriptureBook: $('#goal-scripture-book').value.trim(),
+    scriptureChapter: $('#goal-scripture-chapter').value.trim(),
+    scriptureVerse: $('#goal-scripture-verse').value.trim(),
+    scriptureText: $('#goal-scripture-text').value.trim(),
     status: $('#goal-status').value,
     progress: Number($('#goal-progress').value),
     steps: previous?.steps || [],
@@ -705,6 +726,10 @@ function validateImportedGoals(records) {
       why: typeof item.why === 'string' ? item.why : '',
       where: typeof item.where === 'string' ? item.where : '',
       scripture: typeof item.scripture === 'string' ? item.scripture : '',
+      scriptureBook: typeof item.scriptureBook === 'string' ? item.scriptureBook : '',
+      scriptureChapter: typeof item.scriptureChapter === 'string' ? item.scriptureChapter : '',
+      scriptureVerse: typeof item.scriptureVerse === 'string' ? item.scriptureVerse : '',
+      scriptureText: typeof item.scriptureText === 'string' ? item.scriptureText : '',
       status: item.status,
       progress: Math.max(0, Math.min(100, Number(item.progress) || 0)),
       steps: steps.map((step) => ({ text: step.text, month: Number.isInteger(step.month) && step.month >= 0 && step.month <= 11 ? step.month : null, done: Boolean(step.done) })),
@@ -740,7 +765,7 @@ function exportGoals(format) {
   if (format === 'json') {
     downloadFile('rooted-blueprint.json', JSON.stringify(state.goals, null, 2), 'application/json');
   } else {
-    const headers = ['id', 'title', 'timeframe', 'quarter', 'what', 'date', 'frequency', 'why', 'where', 'scripture', 'status', 'progress', 'steps', 'reflection'];
+    const headers = ['id', 'title', 'timeframe', 'quarter', 'what', 'date', 'frequency', 'why', 'where', 'scripture', 'scriptureBook', 'scriptureChapter', 'scriptureVerse', 'scriptureText', 'status', 'progress', 'steps', 'reflection'];
     const rows = state.goals.map((goal) => headers.map((header) => csvEscape(goal[header] ?? '')));
     downloadFile('rooted-blueprint.csv', [headers.map(csvEscape).join(','), ...rows.map((row) => row.join(','))].join('\r\n'), 'text/csv;charset=utf-8');
   }
