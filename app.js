@@ -763,13 +763,7 @@ function validateImportedGoals(records) {
   return imported;
 }
 
-function csvEscape(value) {
-  const text = typeof value === 'string' ? value : JSON.stringify(value);
-  return `"${text.replaceAll('"', '""')}"`;
-}
-
-function downloadFile(filename, content, type) {
-  const blob = new Blob([content], { type });
+function downloadBlob(filename, blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -778,17 +772,211 @@ function downloadFile(filename, content, type) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function goalExportRows(goal) {
+  const timeframe = goal.timeframe === 'year'
+    ? `Yearly blueprint${goal.quarter ? ` - ${goal.quarter}` : ''}`
+    : 'This month';
+  const steps = Array.isArray(goal.steps) ? goal.steps : [];
+  const scripture = [scriptureReference(goal), scriptureWords(goal)].filter(Boolean).join('\n');
+  return [
+    ['Description', goal.what],
+    ['Why it matters', goal.why],
+    ['Area', goal.where],
+    ['Timeframe', timeframe],
+    ['Target date', goal.date ? new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(dateFromKey(goal.date)) : ''],
+    ['Frequency', goal.frequency],
+    ['Scripture', scripture],
+    ['Status', goal.status || 'Not Started'],
+    ['Progress', `${goalProgress(goal)}%`],
+    ['Steps', steps.map((step) => `${step.done ? 'Complete' : 'To do'}: ${step.text}`).join('\n')],
+    ['Reflection', goal.reflection]
+  ].filter(([, value]) => value !== undefined && value !== null && String(value).trim());
+}
+
+function buildGoalsPdfDocument(goals) {
+  const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(new Date());
+  const sections = goals.map((goal, index) => `
+    <section class="goal">
+      <h2><span>${index + 1}.</span> ${escapeHTML(goal.title || 'Untitled goal')}</h2>
+      <table><tbody>${goalExportRows(goal).map(([label, value]) => `
+        <tr><th scope="row">${escapeHTML(label)}</th><td>${escapeHTML(value).replace(/\r?\n/g, '<br>')}</td></tr>`).join('')}
+      </tbody></table>
+    </section>`).join('');
+  return `<!doctype html>
+    <html lang="en"><head><meta charset="utf-8"><title>Rooted - My Goals</title>
+    <style>
+      @page { size: A4 portrait; margin: 14mm; }
+      * { box-sizing: border-box; }
+      body { margin: 0 auto; max-width: 900px; color: #26342d; font: 11pt/1.5 Arial, Helvetica, sans-serif; }
+      h1 { margin: 0; color: #263c31; font-size: 24pt; }
+      .subtitle { margin: 5px 0 22px; color: #596a60; font-size: 10pt; }
+      .goal { margin: 0 0 22px; break-inside: avoid-page; }
+      .goal h2 { margin: 0; padding: 9px 12px; border-left: 4px solid #35463e; background: #f0f3f0; color: #263c31; font-size: 14pt; line-height: 1.3; overflow-wrap: anywhere; }
+      .goal h2 span { color: #596a60; }
+      table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+      th, td { padding: 7px 10px; border: 1px solid #d7dfd9; text-align: left; vertical-align: top; overflow-wrap: anywhere; white-space: normal; }
+      th { width: 26%; background: #f0f3f0; color: #35463e; font-weight: 700; }
+      td { white-space: pre-wrap; }
+      @media screen { body { padding: 28px; } .goal { margin-bottom: 28px; } }
+    </style></head><body>
+    <h1>My goals</h1><p class="subtitle">${goals.length} goal${goals.length === 1 ? '' : 's'} · Exported ${escapeHTML(date)}</p>
+    ${sections}
+    </body></html>`;
+}
+
+function wrapCanvasText(context, text, maxWidth) {
+  const lines = [];
+  const splitWord = (word) => {
+    let part = '';
+    for (const character of Array.from(word)) {
+      if (part && context.measureText(part + character).width > maxWidth) {
+        lines.push(part);
+        part = character;
+      } else {
+        part += character;
+      }
+    }
+    return part;
+  };
+  String(text).split(/\r?\n/).forEach((paragraph) => {
+    let line = '';
+    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+      if (context.measureText(word).width > maxWidth) {
+        if (line) lines.push(line);
+        line = splitWord(word);
+        continue;
+      }
+      const candidate = line ? `${line} ${word}` : word;
+      if (line && context.measureText(candidate).width > maxWidth) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = candidate;
+      }
+    }
+    if (line || !paragraph) lines.push(line);
+  });
+  return lines;
+}
+
+function downloadGoalsImage(goals) {
+  const width = 1400;
+  const margin = 64;
+  const contentWidth = width - margin * 2;
+  const labelWidth = 250;
+  const valueWidth = contentWidth - labelWidth;
+  const lineHeight = 30;
+  const rowPadding = 18;
+  const context = document.createElement('canvas').getContext('2d');
+  if (!context) {
+    showToast('Your browser could not prepare the goals image.');
+    return;
+  }
+  const blocks = goals.map((goal) => {
+    context.font = 'bold 24px Arial, Helvetica, sans-serif';
+    const titleLines = wrapCanvasText(context, String(goal.title || 'Untitled goal'), contentWidth - 36);
+    context.font = '20px Arial, Helvetica, sans-serif';
+    return {
+      titleLines,
+      rows: goalExportRows(goal).map(([label, value]) => ({
+      label,
+      lines: wrapCanvasText(context, value, valueWidth - rowPadding * 2)
+      }))
+    };
+  });
+  const headingHeight = 132;
+  const blockGap = 28;
+  const imageHeight = margin + headingHeight + blocks.reduce((height, block) =>
+    height + Math.max(58, block.titleLines.length * lineHeight + 20) + block.rows.reduce((rowsHeight, row) =>
+      rowsHeight + Math.max(58, row.lines.length * lineHeight + rowPadding * 2), 0) + blockGap, 0);
+  if (imageHeight > 16000) {
+    showToast('This goals image would be too tall. Choose PDF to export all goals legibly.');
+    return;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = imageHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    showToast('Your browser could not prepare the goals image.');
+    return;
+  }
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#f7f7f7';
+  ctx.fillRect(0, 0, width, imageHeight);
+  ctx.fillStyle = '#263c31';
+  ctx.font = 'bold 38px Arial, Helvetica, sans-serif';
+  ctx.fillText('Rooted - My Goals', margin, margin + 43);
+  ctx.fillStyle = '#596a60';
+  ctx.font = '20px Arial, Helvetica, sans-serif';
+  ctx.fillText(`${goals.length} goal${goals.length === 1 ? '' : 's'} - Exported ${new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(new Date())}`, margin, margin + 82);
+  let y = margin + headingHeight;
+  blocks.forEach((block) => {
+    const blockHeaderHeight = Math.max(58, block.titleLines.length * lineHeight + 20);
+    ctx.fillStyle = '#35463e';
+    ctx.fillRect(margin, y, contentWidth, blockHeaderHeight);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px Arial, Helvetica, sans-serif';
+    block.titleLines.forEach((line, lineIndex) => {
+      ctx.fillText(line, margin + 18, y + 10 + lineIndex * lineHeight);
+    });
+    y += blockHeaderHeight;
+    block.rows.forEach((row, index) => {
+      const rowHeight = Math.max(58, row.lines.length * lineHeight + rowPadding * 2);
+      ctx.fillStyle = index % 2 ? '#ffffff' : '#f0f3f0';
+      ctx.fillRect(margin, y, contentWidth, rowHeight);
+      ctx.strokeStyle = '#d7dfd9';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(margin, y, contentWidth, rowHeight);
+      ctx.beginPath();
+      ctx.moveTo(margin + labelWidth, y);
+      ctx.lineTo(margin + labelWidth, y + rowHeight);
+      ctx.stroke();
+      ctx.fillStyle = '#35463e';
+      ctx.font = 'bold 18px Arial, Helvetica, sans-serif';
+      ctx.fillText(row.label, margin + rowPadding, y + rowPadding);
+      ctx.fillStyle = '#26342d';
+      ctx.font = '20px Arial, Helvetica, sans-serif';
+      row.lines.forEach((line, lineIndex) => {
+        ctx.fillText(line, margin + labelWidth + rowPadding, y + rowPadding + lineIndex * lineHeight);
+      });
+      y += rowHeight;
+    });
+    y += blockGap;
+  });
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      showToast('Your browser could not create the goals image.');
+      return;
+    }
+    downloadBlob('rooted-goals.png', blob);
+  }, 'image/png');
+}
+
 function exportGoals(format) {
   if (!state.goals.length) {
     showToast('Add a goal before exporting your blueprint.');
     return;
   }
-  if (format === 'json') {
-    downloadFile('rooted-blueprint.json', JSON.stringify(state.goals, null, 2), 'application/json');
+  const goals = sortedGoals(state.goals);
+  if (format === 'pdf') {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      showToast('Your browser blocked the PDF export window. Allow pop-ups and try again.');
+      return;
+    }
+    printWindow.document.open();
+    printWindow.document.write(buildGoalsPdfDocument(goals));
+    printWindow.document.close();
+    window.setTimeout(() => {
+      if (printWindow.closed) return;
+      printWindow.focus();
+      printWindow.print();
+    }, 250);
+  } else if (format === 'png') {
+    downloadGoalsImage(goals);
   } else {
-    const headers = ['id', 'title', 'timeframe', 'quarter', 'what', 'date', 'frequency', 'why', 'where', 'scripture', 'scriptureBook', 'scriptureChapter', 'scriptureVerse', 'scriptureText', 'status', 'progress', 'steps', 'reflection'];
-    const rows = state.goals.map((goal) => headers.map((header) => csvEscape(goal[header] ?? '')));
-    downloadFile('rooted-blueprint.csv', [headers.map(csvEscape).join(','), ...rows.map((row) => row.join(','))].join('\r\n'), 'text/csv;charset=utf-8');
+    showToast('Choose PDF or PNG image to export your goals.');
   }
 }
 
@@ -1155,7 +1343,7 @@ function bindEvents() {
     menu.classList.toggle('hidden');
     $('#export-button').setAttribute('aria-expanded', String(!menu.classList.contains('hidden')));
   });
-  [['#export-json', 'json'], ['#export-csv', 'csv']].forEach(([selector, format]) => {
+  [['#export-pdf', 'pdf'], ['#export-image', 'png']].forEach(([selector, format]) => {
     $(selector).addEventListener('click', () => {
       $('#export-menu').classList.add('hidden');
       $('#export-button').setAttribute('aria-expanded', 'false');

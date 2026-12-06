@@ -363,7 +363,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .breadcrumbs strong { color: var(--ink); font-size: 9px; }
 .topbar-actions { display: flex; min-width: 0; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .export-wrap { position: relative; }
-.export-menu { position: absolute; top: calc(100% + 7px); right: 0; z-index: 15; width: 137px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 8px 22px rgba(0, 0, 0, .1); }
+.export-menu { position: absolute; top: calc(100% + 7px); right: 0; z-index: 15; width: 205px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 8px 22px rgba(0, 0, 0, .1); }
 .export-menu button { display: block; width: 100%; padding: 8px; border: 0; border-radius: 5px; background: transparent; color: var(--ink); cursor: pointer; text-align: left; font-size: 10px; }
 .export-menu button:hover { background: var(--surface-soft); }
 .icon-button { display: inline-grid; width: 37px; height: 37px; flex: 0 0 auto; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--muted); cursor: pointer; font-size: 18px; transition: background .2s, color .2s, border-color .2s; }
