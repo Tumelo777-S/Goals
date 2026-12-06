@@ -215,18 +215,35 @@ function scriptureWords(goal) {
   return String(goal.scriptureText || goal.scripture || '').trim();
 }
 
-function renderDailyScripture() {
-  const scriptures = state.goals.filter((goal) =>
-    goal.status !== 'Completed' && (scriptureReference(goal) || scriptureWords(goal))
-  );
+function dailyScriptures() {
+  return state.goals.filter((goal) => scriptureReference(goal) || scriptureWords(goal));
+}
+
+function renderDailyScripture(slideIn = false) {
+  const scriptures = dailyScriptures();
   if (!scriptures.length) {
-    $('#daily-scripture').textContent = 'Add a scripture to an active goal.';
+    $('#daily-scripture').textContent = 'Add a scripture to a goal.';
     $('#daily-reference').textContent = '';
     return;
   }
+  state.scriptureOffset = ((state.scriptureOffset % scriptures.length) + scriptures.length) % scriptures.length;
   const item = scriptures[state.scriptureOffset % scriptures.length];
   $('#daily-scripture').textContent = scriptureWords(item);
   $('#daily-reference').textContent = scriptureReference(item);
+  if (slideIn && scriptures.length > 1 && !state.personalization.reduceMotion &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    $('.banner-copy').animate(
+      [{ transform: 'translateX(-24px)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }],
+      { duration: 450, easing: 'ease-out' }
+    );
+  }
+}
+
+function advanceDailyScripture() {
+  const scriptureCount = dailyScriptures().length;
+  if (scriptureCount < 2) return;
+  state.scriptureOffset = (state.scriptureOffset + 1) % scriptureCount;
+  renderDailyScripture(true);
 }
 
 function renderStats() {
@@ -1153,11 +1170,13 @@ function bindEvents() {
     changeView('goals');
     window.setTimeout(() => window.print(), 100);
   });
-  $('#refresh-scripture').addEventListener('click', () => {
-    state.scriptureOffset++;
-    renderDailyScripture();
-  });
+  $('#refresh-scripture').addEventListener('click', advanceDailyScripture);
   const scriptureDialog = $('#scripture-dialog');
+  window.setInterval(() => {
+    if (document.hidden || $('#app-layout').hidden || state.view !== 'dashboard' ||
+        scriptureDialog.open || $('#scripture-card').matches(':hover, :focus-within')) return;
+    advanceDailyScripture();
+  }, 6500);
   const openScriptureDialog = () => {
     $('#expanded-scripture').textContent = $('#daily-scripture').textContent;
     $('#expanded-reference').textContent = $('#daily-reference').textContent;
