@@ -17,12 +17,38 @@ const themes = {
   sky: { label: 'Sky', color: '#f0f6fb' }
 };
 const defaultPersonalization = { scriptureSize: 'medium', compactCards: false, reduceMotion: false };
+const iconPaths = {
+  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 11h18"></path>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path>',
+  award: '<circle cx="12" cy="8" r="6"></circle><path d="m8.2 13.2-1.1 8.3 4.9-3 4.9 3-1.1-8.3"></path>',
+  settings: '<path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"></path><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.8 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.8-1l-1.7.7-1.4-2.4L7.1 15a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.8-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.8 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1-.1 2z"></path>',
+  printer: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="7"></rect><path d="M18 12h.01"></path>',
+  search: '<circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path>',
+  'chevron-left': '<path d="m15 18-6-6 6-6"></path>',
+  'chevron-right': '<path d="m9 18 6-6-6-6"></path>',
+  close: '<path d="m18 6-12 12M6 6l12 12"></path>',
+  clock: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>',
+  more: '<circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle>',
+  'arrow-right': '<path d="M5 12h14m-6-6 6 6-6 6"></path>',
+  plus: '<path d="M12 5v14M5 12h14"></path>',
+  sprout: '<path d="M12 21v-8m0 2c-5 0-8-3-8-8 5 0 8 3 8 8Zm0-4c0-5 3-8 8-8 0 5-3 8-8 8Z"></path>',
+  leaf: '<path d="M20 4C11 4 5 8 5 15a5 5 0 0 0 5 5c7 0 11-7 10-16Z"></path><path d="M4 21c3-5 7-8 12-11"></path>',
+  flower: '<path d="M12 14v7m0-7c-5 0-6-4-3-6-1-4 5-5 6-1 4-1 6 4 2 7m-5 0c-4 0-6-4-3-6m3 6c4 0 6-3 5-6M8 21h8"></path><circle cx="12" cy="11" r="2"></circle>',
+  basket: '<path d="M3 10h18l-2 11H5L3 10Zm5 0 4-7 4 7m-6 3v5m4-5v5"></path>',
+  trophy: '<path d="M8 21h8m-4-4v4m-5-18h10v5a5 5 0 0 1-10 0V3Zm0 2H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4"></path>',
+  pencil: '<path d="m15 5 4 4M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z"></path>',
+  check: '<path d="m5 12 4 4L19 6"></path>'
+};
+function iconSvg(name) {
+  return `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">${iconPaths[name]}</svg>`;
+}
 const growthBadges = [
-  { id: 'first-bloom', name: 'First Bloom', icon: '🌱', points: 10, description: 'Celebrate the first steps you take toward a goal.' },
-  { id: 'steady-roots', name: 'Steady Roots', icon: '🌿', points: 60, description: 'Keep showing up and tending the goals that matter.' },
-  { id: 'faithful-flourish', name: 'Faithful Flourish', icon: '🌼', points: 150, description: 'Build momentum through faithful, consistent progress.' },
-  { id: 'harvest-heart', name: 'Harvest Heart', icon: '🧺', points: 300, description: 'Celebrate the harvest of your completed efforts.' },
-  { id: 'radiant-legacy', name: 'Radiant Legacy', icon: '🏆', points: 600, description: 'A remarkable collection of purpose-filled progress.' }
+  { id: 'first-bloom', name: 'First Bloom', icon: 'sprout', points: 10, description: 'Celebrate the first steps you take toward a goal.' },
+  { id: 'steady-roots', name: 'Steady Roots', icon: 'leaf', points: 60, description: 'Keep showing up and tending the goals that matter.' },
+  { id: 'faithful-flourish', name: 'Faithful Flourish', icon: 'flower', points: 150, description: 'Build momentum through faithful, consistent progress.' },
+  { id: 'harvest-heart', name: 'Harvest Heart', icon: 'basket', points: 300, description: 'Celebrate the harvest of your completed efforts.' },
+  { id: 'radiant-legacy', name: 'Radiant Legacy', icon: 'trophy', points: 600, description: 'A remarkable collection of purpose-filled progress.' }
 ];
 const milestoneMultipliers = [1, 3, 5, 10, 25, 50, 100, 150, 250, 500, 1000];
 const configuredApiOrigin = window.ROOTED_API_BASE
@@ -257,7 +283,7 @@ function renderAchievements() {
     };
     const earned = badge.currentHighestTier > 0;
     return `<button type="button" class="badge-item ${earned ? 'is-earned' : 'is-locked'}" data-badge-id="${badge.id}" aria-label="${escapeHTML(badge.name)}: ${earned ? `Tier ${badge.currentHighestTier} earned` : `${badge.points} points required`}">
-      <span class="badge-mark" aria-hidden="true">${badge.icon}</span>
+      <span class="badge-mark">${iconSvg(definition.icon)}</span>
       <strong>${escapeHTML(badge.name)}</strong>
       <span class="badge-tier-pill">${earned ? `Tier ${badge.currentHighestTier}` : 'Locked'}</span>
     </button>`;
@@ -293,7 +319,7 @@ function openBadgeDetails(id) {
     ? Math.max(0, Math.min(100, Math.round(((badge.rawActionCount - progressStart) / (nextMilestone.threshold - progressStart)) * 100)))
     : 100;
   $('#badge-dialog-content').innerHTML = `
-    <div class="badge-detail-hero ${badge.currentHighestTier ? 'is-earned' : 'is-locked'}"><span aria-hidden="true">${definition.icon}</span><strong>${badge.currentHighestTier ? `Tier ${badge.currentHighestTier}` : 'Not earned yet'}</strong></div>
+    <div class="badge-detail-hero ${badge.currentHighestTier ? 'is-earned' : 'is-locked'}"><span>${iconSvg(definition.icon)}</span><strong>${badge.currentHighestTier ? `Tier ${badge.currentHighestTier}` : 'Not earned yet'}</strong></div>
     <p class="badge-detail-description">${escapeHTML(definition.description)}</p>
     <section class="badge-detail-progress" aria-label="Progress to next milestone">
       <div class="badge-progress-label"><span>${nextMilestone ? `Tier ${nextMilestone.tier} milestone` : 'All milestones complete'}</span><strong>${nextMilestone ? `${remaining} points to go` : 'Complete'}</strong></div>
@@ -332,7 +358,7 @@ function renderGoalCard(goal) {
     </div>` : '';
   const scripture = goal.scripture ? `<p class="goal-scripture"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.75h10a1 1 0 0 1 1 1V21l-6-4-6 4V5.75a1 1 0 0 1 1-1Z"></path></svg></span>“${escapeHTML(goal.scripture)}”</p>` : '';
   return `<article class="goal-card">
-    <div class="goal-card-top"><div class="goal-card-tags">${goal.where ? `<span class="where-tag">${escapeHTML(goal.where)}</span>` : ''}<span class="goal-tag ${goal.timeframe === 'year' ? 'tag-year' : 'tag-month'}">${goal.timeframe === 'year' ? 'YEARLY' : 'THIS MONTH'}${goal.quarter ? ` · ${escapeHTML(goal.quarter)}` : ''}</span></div><div class="goal-card-tools"><span class="goal-date">${goal.date ? `◷ ${escapeHTML(new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dateFromKey(goal.date)))}` : 'No date'}</span><span class="progress-ring" style="--progress:${progress * 3.6}deg" role="img" aria-label="${progress}% complete"><span>${progress}</span></span><button class="more-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="Goal actions">···</button></div></div>
+    <div class="goal-card-top"><div class="goal-card-tags">${goal.where ? `<span class="where-tag">${escapeHTML(goal.where)}</span>` : ''}<span class="goal-tag ${goal.timeframe === 'year' ? 'tag-year' : 'tag-month'}">${goal.timeframe === 'year' ? 'YEARLY' : 'THIS MONTH'}${goal.quarter ? ` · ${escapeHTML(goal.quarter)}` : ''}</span></div><div class="goal-card-tools"><span class="goal-date">${goal.date ? `${iconSvg('clock')}${escapeHTML(new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dateFromKey(goal.date)))}` : 'No date'}</span><span class="progress-ring" style="--progress:${progress * 3.6}deg" role="img" aria-label="${progress}% complete"><span>${progress}</span></span><button class="more-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="Goal actions">${iconSvg('more')}</button></div></div>
     <button class="goal-title-button" data-action="edit" data-id="${escapeHTML(goal.id)}"><h3>${escapeHTML(goal.title)}</h3></button>
     ${goal.what ? `<p class="goal-what">${escapeHTML(goal.what)}</p>` : ''}
     ${goal.why ? `<p class="goal-why">${escapeHTML(goal.why)}</p>` : ''}
@@ -340,9 +366,9 @@ function renderGoalCard(goal) {
     ${steps.length ? stepMarkup : ''}
     ${scripture}
     <div class="goal-card-footer"><span class="status-pill status-${statusClass(goal.status)}">${escapeHTML(goal.status || 'Not Started')}</span><div class="card-actions">
-      <button data-action="steps" data-id="${escapeHTML(goal.id)}" title="Add action step">＋ Step</button>
-      <button data-action="reflect" data-id="${escapeHTML(goal.id)}" title="Add reflection">✎ Reflect</button>
-      ${goal.status !== 'Completed' ? `<button data-action="complete" data-id="${escapeHTML(goal.id)}" title="Mark complete">✓ Complete</button>` : ''}
+      <button data-action="steps" data-id="${escapeHTML(goal.id)}" title="Add action step">${iconSvg('plus')} Step</button>
+      <button data-action="reflect" data-id="${escapeHTML(goal.id)}" title="Add reflection">${iconSvg('pencil')} Reflect</button>
+      ${goal.status !== 'Completed' ? `<button data-action="complete" data-id="${escapeHTML(goal.id)}" title="Mark complete">${iconSvg('check')} Complete</button>` : ''}
     </div></div>
     <form class="subtask-form hidden" data-goal-id="${escapeHTML(goal.id)}"><input maxlength="120" aria-label="New action step" placeholder="One small next step..."><select aria-label="Month for action step">${Array.from({ length: 12 }, (_, month) => `<option value="${month}" ${month === (goal.date ? dateFromKey(goal.date).getMonth() : new Date().getMonth()) ? 'selected' : ''}>${new Intl.DateTimeFormat(undefined, { month: 'short' }).format(new Date(2020, month, 1))}</option>`).join('')}</select><button type="submit" aria-label="Save action step">Add</button></form>
     <div class="goal-menu hidden" data-menu="${escapeHTML(goal.id)}"><button data-action="edit" data-id="${escapeHTML(goal.id)}">Edit goal</button><button data-action="duplicate" data-id="${escapeHTML(goal.id)}">Duplicate</button><button data-action="delete" data-id="${escapeHTML(goal.id)}">Delete</button></div>
@@ -403,7 +429,7 @@ function renderAllGoals() {
   $('#list-summary').textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}${query || timeframe !== 'all' || status !== 'all' || where !== 'all' ? ' match your filters' : ' in your blueprint'}`;
   $('#all-goals').innerHTML = goals.length
     ? goals.map(renderGoalCard).join('')
-    : '<div class="empty-state"><span>⌕</span><h3>Nothing found in this space.</h3><p>Try another search or filter.</p></div>';
+    : `<div class="empty-state"><span>${iconSvg('search')}</span><h3>Nothing found in this space.</h3><p>Try another search or filter.</p></div>`;
 }
 
 function renderMonthCalendar() {
@@ -446,7 +472,7 @@ function renderYearCalendar() {
       const hasGoal = goalsOnDate(key).length > 0;
       return `<button class="mini-day ${key === state.selectedDate ? 'is-selected' : ''} ${key === dateKey(new Date()) ? 'is-today' : ''} ${hasGoal ? 'has-goal' : ''}" data-date="${key}" aria-label="${escapeHTML(new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', year: 'numeric' }).format(date))}${hasGoal ? ', has goals' : ''}">${index + 1}</button>`;
     }).join('');
-    return `<article class="year-month"><button class="year-month-title" data-month="${month}">${new Intl.DateTimeFormat(undefined, { month: 'long' }).format(first)} <span>→</span></button><div class="mini-calendar">${['M','T','W','T','F','S','S'].map((day) => `<span class="mini-weekday">${day}</span>`).join('')}${blanks}${dateCells}</div></article>`;
+    return `<article class="year-month"><button class="year-month-title" data-month="${month}">${new Intl.DateTimeFormat(undefined, { month: 'long' }).format(first)} ${iconSvg('arrow-right')}</button><div class="mini-calendar">${['M','T','W','T','F','S','S'].map((day) => `<span class="mini-weekday">${day}</span>`).join('')}${blanks}${dateCells}</div></article>`;
   }).join('');
   $('#calendar-content').innerHTML = `<div class="year-calendar">${months}</div>`;
 }

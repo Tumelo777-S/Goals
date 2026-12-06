@@ -17,11 +17,11 @@ const DIST_DIR = path.join(__dirname, 'dist');
 const statuses = ['Not Started', 'In Progress', 'Completed', 'Paused'];
 const frequencies = ['once', 'daily', 'weekly', 'monthly'];
 const badgeDefinitions = [
-  { id: 'first-bloom', name: 'First Bloom', icon: '🌱', points: 10, description: 'Celebrate the first steps you take toward a goal.' },
-  { id: 'steady-roots', name: 'Steady Roots', icon: '🌿', points: 60, description: 'Keep showing up and tending the goals that matter.' },
-  { id: 'faithful-flourish', name: 'Faithful Flourish', icon: '🌼', points: 150, description: 'Build momentum through faithful, consistent progress.' },
-  { id: 'harvest-heart', name: 'Harvest Heart', icon: '🧺', points: 300, description: 'Celebrate the harvest of your completed efforts.' },
-  { id: 'radiant-legacy', name: 'Radiant Legacy', icon: '🏆', points: 600, description: 'A remarkable collection of purpose-filled progress.' }
+  { id: 'first-bloom', name: 'First Bloom', icon: 'sprout', points: 10, description: 'Celebrate the first steps you take toward a goal.' },
+  { id: 'steady-roots', name: 'Steady Roots', icon: 'leaf', points: 60, description: 'Keep showing up and tending the goals that matter.' },
+  { id: 'faithful-flourish', name: 'Faithful Flourish', icon: 'flower', points: 150, description: 'Build momentum through faithful, consistent progress.' },
+  { id: 'harvest-heart', name: 'Harvest Heart', icon: 'basket', points: 300, description: 'Celebrate the harvest of your completed efforts.' },
+  { id: 'radiant-legacy', name: 'Radiant Legacy', icon: 'trophy', points: 600, description: 'A remarkable collection of purpose-filled progress.' }
 ];
 const milestoneMultipliers = [1, 3, 5, 10, 25, 50, 100, 150, 250, 500, 1000];
 

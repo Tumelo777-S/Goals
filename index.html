@@ -34,11 +34,11 @@
       <a class="brand" href="#" aria-label="Rooted home"><span class="brand-mark">r.</span><span>rooted<span class="brand-period">.</span></span></a>
       <p class="side-label">YOUR BLUEPRINT</p>
       <nav class="side-nav" aria-label="Main navigation">
-        <button class="nav-item is-active" data-view="dashboard"><span class="nav-icon">⌂</span>Overview</button>
-        <button class="nav-item" data-view="calendar"><span class="nav-icon">▦</span>Calendar</button>
-        <button class="nav-item" data-view="goals"><span class="nav-icon">☷</span>All goals <span class="nav-count" id="goal-count">0</span></button>
-        <button class="nav-item" data-view="badges"><span class="nav-icon">✦</span>Badges</button>
-        <button class="nav-item" data-view="personalization"><span class="nav-icon">⚙</span>Personalization</button>
+        <button class="nav-item is-active" data-view="dashboard"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg></span>Overview</button>
+        <button class="nav-item" data-view="calendar"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 11h18"></path></svg></span>Calendar</button>
+        <button class="nav-item" data-view="goals"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path></svg></span>All goals <span class="nav-count" id="goal-count">0</span></button>
+        <button class="nav-item" data-view="badges"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="6"></circle><path d="m8.2 13.2-1.1 8.3 4.9-3 4.9 3-1.1-8.3"></path></svg></span>Badges</button>
+        <button class="nav-item" data-view="personalization"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.9.2l-.2.1h-3.5l-.1-.2a1.7 1.7 0 0 0-1.5-1.1 1.7 1.7 0 0 0-1.1.3l-.2.1-3.1-1.8.1-.2a1.7 1.7 0 0 0-.2-1.9l-.1-.2v-3.5l.2-.1a1.7 1.7 0 0 0 1.1-1.5 1.7 1.7 0 0 0-.3-1.1l-.1-.2 1.8-3.1.2.1a1.7 1.7 0 0 0 1.9-.2l.2-.1h3.5l.1.2a1.7 1.7 0 0 0 1.5 1.1 1.7 1.7 0 0 0 1.1-.3l.2-.1 3.1 1.8-.1.2a1.7 1.7 0 0 0 .2 1.9l.1.2v3.5z"></path></svg></span>Personalization</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="profile-chip"><span><strong id="account-email"></strong><small>Signed in</small></span></div>
@@ -56,7 +56,7 @@
         <div class="topbar-actions">
           <div class="export-wrap"><button class="icon-button" id="export-button" title="Download backup" aria-label="Download backup" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"></path></svg></button><div class="export-menu hidden" id="export-menu"><button id="export-json">Download JSON</button><button id="export-csv">Download CSV</button></div></div>
           <button class="icon-button" id="import-button" title="Upload backup" aria-label="Upload backup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0 5 5m-5-5L7 8M5 21h14"></path></svg></button>
-          <button class="icon-button" id="print-button" title="Print blueprint or save as PDF" aria-label="Print blueprint or save as PDF">▤</button>
+          <button class="icon-button" id="print-button" title="Print blueprint or save as PDF" aria-label="Print blueprint or save as PDF"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="7"></rect><path d="M18 12h.01"></path></svg></button>
           <input type="file" id="import-file" accept=".json,.csv,application/json,text/csv" hidden>
         </div>
       </header>
@@ -92,24 +92,24 @@
           <button class="focus-tab" data-focus="year" role="tab" aria-selected="false">Yearly blueprint</button>
         </div>
         <div class="stats-grid" id="stats-grid"></div>
-        <div class="section-title-row"><div><p class="eyebrow" id="focus-eyebrow">YOUR MONTHLY FOCUS</p><h2 id="focus-title">Goals to grow into</h2></div><button class="text-button" id="view-all-goals">View all goals <span>→</span></button></div>
+        <div class="section-title-row"><div><p class="eyebrow" id="focus-eyebrow">YOUR MONTHLY FOCUS</p><h2 id="focus-title">Goals to grow into</h2></div><button class="text-button" id="view-all-goals">View all goals <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg></button></div>
         <div id="dashboard-goals" class="goal-grid"></div>
         <section class="next-step-card" id="empty-invite">
           <div><h3>Begin with what’s on your heart.</h3></div>
-          <button class="button button-outline" id="empty-add-goal">Create your first goal <span>→</span></button>
+          <button class="button button-outline" id="empty-add-goal">Create your first goal <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg></button>
         </section>
       </section>
 
       <section class="view-panel hidden" id="calendar-view">
-        <div class="page-heading"><div><h1>Your calendar</h1></div><button class="button button-primary" id="add-goal-calendar">＋ New goal</button></div>
-        <div class="calendar-toolbar"><div class="calendar-switch"><button class="switch-button is-on" data-calendar-mode="month">Month</button><button class="switch-button" data-calendar-mode="year">Year</button></div><div class="calendar-controls"><button class="icon-button" id="calendar-prev" aria-label="Previous period">‹</button><strong id="calendar-title"></strong><button class="icon-button" id="calendar-next" aria-label="Next period">›</button><button class="text-button" id="calendar-today">Today</button></div></div>
+        <div class="page-heading"><div><h1>Your calendar</h1></div><button class="button button-primary" id="add-goal-calendar"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New goal</button></div>
+        <div class="calendar-toolbar"><div class="calendar-switch"><button class="switch-button is-on" data-calendar-mode="month">Month</button><button class="switch-button" data-calendar-mode="year">Year</button></div><div class="calendar-controls"><button class="icon-button" id="calendar-prev" aria-label="Previous period"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button><strong id="calendar-title"></strong><button class="icon-button" id="calendar-next" aria-label="Next period"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button><button class="text-button" id="calendar-today">Today</button></div></div>
         <div id="calendar-content"></div>
         <section class="date-agenda" id="date-agenda"><div class="agenda-heading"><div><p class="eyebrow">YOUR PLAN FOR</p><h2 id="agenda-date"></h2></div><span class="agenda-count" id="agenda-count"></span></div><div id="agenda-list"></div></section>
       </section>
 
       <section class="view-panel hidden" id="goals-view">
-        <div class="page-heading"><div><h1>Your goals</h1></div><button class="button button-primary" id="add-goal-list">＋ New goal</button></div>
-        <div class="filter-bar"><label class="search-box"><span>⌕</span><input id="goal-search" type="search" placeholder="Search goals or scripture..." aria-label="Search goals or scripture"></label><select id="filter-timeframe" aria-label="Filter by timeframe"><option value="all">All timeframes</option><option value="month">This month</option><option value="year">Upcoming year</option></select><select id="filter-status" aria-label="Filter by status"><option value="all">All statuses</option><option>Not Started</option><option>In Progress</option><option>Completed</option><option>Paused</option></select><select id="filter-where" aria-label="Filter by area"><option value="all">All areas</option></select></div>
+        <div class="page-heading"><div><h1>Your goals</h1></div><button class="button button-primary" id="add-goal-list"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New goal</button></div>
+        <div class="filter-bar"><label class="search-box"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg><input id="goal-search" type="search" placeholder="Search goals or scripture..." aria-label="Search goals or scripture"></label><select id="filter-timeframe" aria-label="Filter by timeframe"><option value="all">All timeframes</option><option value="month">This month</option><option value="year">Upcoming year</option></select><select id="filter-status" aria-label="Filter by status"><option value="all">All statuses</option><option>Not Started</option><option>In Progress</option><option>Completed</option><option>Paused</option></select><select id="filter-where" aria-label="Filter by area"><option value="all">All areas</option></select></div>
         <div class="list-summary" id="list-summary"></div><div id="all-goals" class="goal-grid"></div>
       </section>
 
@@ -161,16 +161,16 @@
     </main>
   </div>
   <nav class="mobile-bottom-nav" aria-label="Quick navigation">
-    <button class="mobile-nav-button is-active" data-view="dashboard" data-focus="month"><span>⌂</span><small>Overview</small></button>
-    <button class="mobile-nav-button" data-view="calendar"><span>▦</span><small>Calendar</small></button>
-    <button class="mobile-nav-button" data-view="goals"><span>☷</span><small>Goals</small></button>
-    <button class="mobile-nav-button" data-view="badges"><span>✦</span><small>Badges</small></button>
-    <button class="mobile-nav-button" data-view="personalization"><span>⚙</span><small>Personalize</small></button>
+    <button class="mobile-nav-button is-active" data-view="dashboard" data-focus="month"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg><small>Overview</small></button>
+    <button class="mobile-nav-button" data-view="calendar"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 11h18"></path></svg><small>Calendar</small></button>
+    <button class="mobile-nav-button" data-view="goals"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path></svg><small>Goals</small></button>
+    <button class="mobile-nav-button" data-view="badges"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="6"></circle><path d="m8.2 13.2-1.1 8.3 4.9-3 4.9 3-1.1-8.3"></path></svg><small>Badges</small></button>
+    <button class="mobile-nav-button" data-view="personalization"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.9.2l-.2.1h-3.5l-.1-.2a1.7 1.7 0 0 0-1.5-1.1 1.7 1.7 0 0 0-1.1.3l-.2.1-3.1-1.8.1-.2a1.7 1.7 0 0 0-.2-1.9l-.1-.2v-3.5l.2-.1a1.7 1.7 0 0 0 1.1-1.5 1.7 1.7 0 0 0-.3-1.1l-.1-.2 1.8-3.1.2.1a1.7 1.7 0 0 0 1.9-.2l.2-.1h3.5l.1.2a1.7 1.7 0 0 0 1.5 1.1 1.7 1.7 0 0 0 1.1-.3l.2-.1 3.1 1.8-.1.2a1.7 1.7 0 0 0 .2 1.9l.1.2v3.5z"></path></svg><small>Personalize</small></button>
   </nav>
 
   <dialog class="goal-dialog" id="goal-dialog" aria-labelledby="dialog-title">
     <form id="goal-form" method="dialog">
-      <div class="dialog-header"><div><p class="eyebrow">YOUR NEXT STEP</p><h2 id="dialog-title">Create a goal</h2></div><button type="button" class="icon-button dialog-close" aria-label="Close">×</button></div>
+      <div class="dialog-header"><div><p class="eyebrow">YOUR NEXT STEP</p><h2 id="dialog-title">Create a goal</h2></div><button type="button" class="icon-button dialog-close" aria-label="Close"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"></path></svg></button></div>
       <input type="hidden" id="goal-id">
       <div class="form-grid">
         <label class="field full-field"><span>Goal <b>*</b></span><input id="goal-title" required maxlength="100" placeholder="What would you like to work toward?"></label>
@@ -194,15 +194,15 @@
     </form>
   </dialog>
 
-  <dialog class="reflection-dialog" id="reflection-dialog" aria-labelledby="reflection-title"><form id="reflection-form" method="dialog"><div class="dialog-header"><div><p class="eyebrow">PAUSE AND NOTICE</p><h2 id="reflection-title">Reflections &amp; prayer</h2></div><button type="button" class="icon-button reflection-close" aria-label="Close">×</button></div><p class="reflection-goal-title" id="reflection-goal-title"></p><label class="field"><span>Your reflection</span><textarea id="reflection-text" rows="8" placeholder="Answered prayers, lessons learned, obstacles overcome..."></textarea></label><div class="dialog-actions"><button type="button" class="button button-quiet reflection-close">Cancel</button><button type="submit" class="button button-primary">Save reflection</button></div></form></dialog>
+  <dialog class="reflection-dialog" id="reflection-dialog" aria-labelledby="reflection-title"><form id="reflection-form" method="dialog"><div class="dialog-header"><div><p class="eyebrow">PAUSE AND NOTICE</p><h2 id="reflection-title">Reflections &amp; prayer</h2></div><button type="button" class="icon-button reflection-close" aria-label="Close"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"></path></svg></button></div><p class="reflection-goal-title" id="reflection-goal-title"></p><label class="field"><span>Your reflection</span><textarea id="reflection-text" rows="8" placeholder="Answered prayers, lessons learned, obstacles overcome..."></textarea></label><div class="dialog-actions"><button type="button" class="button button-quiet reflection-close">Cancel</button><button type="submit" class="button button-primary">Save reflection</button></div></form></dialog>
 
   <dialog class="scripture-dialog" id="scripture-dialog" aria-labelledby="scripture-dialog-title">
-    <div class="dialog-header"><div><p class="eyebrow">SCRIPTURE FOR TODAY</p><h2 id="scripture-dialog-title">A moment to reflect</h2></div><button type="button" class="icon-button" id="scripture-dialog-close" aria-label="Close scripture">×</button></div>
+    <div class="dialog-header"><div><p class="eyebrow">SCRIPTURE FOR TODAY</p><h2 id="scripture-dialog-title">A moment to reflect</h2></div><button type="button" class="icon-button" id="scripture-dialog-close" aria-label="Close scripture"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"></path></svg></button></div>
     <p id="expanded-scripture"></p><strong id="expanded-reference"></strong>
   </dialog>
 
   <dialog class="badge-dialog" id="badge-dialog" aria-labelledby="badge-dialog-title">
-    <div class="dialog-header"><div><p class="eyebrow">BADGE DETAILS</p><h2 id="badge-dialog-title"></h2></div><button type="button" class="icon-button" id="badge-dialog-close" aria-label="Close badge details">×</button></div>
+    <div class="dialog-header"><div><p class="eyebrow">BADGE DETAILS</p><h2 id="badge-dialog-title"></h2></div><button type="button" class="icon-button" id="badge-dialog-close" aria-label="Close badge details"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"></path></svg></button></div>
     <div id="badge-dialog-content"></div>
   </dialog>
 
