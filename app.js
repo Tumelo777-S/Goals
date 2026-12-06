@@ -219,7 +219,7 @@ function dailyScriptures() {
   return state.goals.filter((goal) => scriptureReference(goal) || scriptureWords(goal));
 }
 
-function renderDailyScripture(slideIn = false) {
+function renderDailyScripture(slideDirection = 0) {
   const scriptures = dailyScriptures();
   if (!scriptures.length) {
     $('#daily-scripture').textContent = 'Add a scripture to a goal.';
@@ -230,20 +230,24 @@ function renderDailyScripture(slideIn = false) {
   const item = scriptures[state.scriptureOffset % scriptures.length];
   $('#daily-scripture').textContent = scriptureWords(item);
   $('#daily-reference').textContent = scriptureReference(item);
-  if (slideIn && scriptures.length > 1 && !state.personalization.reduceMotion &&
+  if (slideDirection && scriptures.length > 1 && !state.personalization.reduceMotion &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const startX = slideDirection > 0 ? 24 : -24;
     $('.banner-copy').animate(
-      [{ transform: 'translateX(-24px)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }],
+      [{ transform: `translateX(${startX}px)`, opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }],
       { duration: 450, easing: 'ease-out' }
     );
   }
 }
 
-function advanceDailyScripture() {
+function advanceDailyScripture(direction = 1) {
   const scriptureCount = dailyScriptures().length;
   if (scriptureCount < 2) return;
-  state.scriptureOffset = (state.scriptureOffset + 1) % scriptureCount;
-  renderDailyScripture(true);
+  state.scriptureOffset = ((state.scriptureOffset % scriptureCount) + scriptureCount) % scriptureCount;
+  const step = direction < 0 ? -1 : 1;
+  state.scriptureOffset = (state.scriptureOffset + step + scriptureCount) % scriptureCount;
+  renderDailyScripture(step);
+  return true;
 }
 
 function renderStats() {
@@ -1170,23 +1174,49 @@ function bindEvents() {
     changeView('goals');
     window.setTimeout(() => window.print(), 100);
   });
-  $('#refresh-scripture').addEventListener('click', advanceDailyScripture);
+  $('#refresh-scripture').addEventListener('click', () => advanceDailyScripture(1));
   const scriptureDialog = $('#scripture-dialog');
-  window.setInterval(() => {
-    if (document.hidden || $('#app-layout').hidden || state.view !== 'dashboard' ||
-        scriptureDialog.open || $('#scripture-card').matches(':hover, :focus-within')) return;
-    advanceDailyScripture();
-  }, 6500);
   const openScriptureDialog = () => {
     $('#expanded-scripture').textContent = $('#daily-scripture').textContent;
     $('#expanded-reference').textContent = $('#daily-reference').textContent;
     scriptureDialog.showModal();
   };
-  $('#scripture-card').addEventListener('click', openScriptureDialog);
-  $('#scripture-card').addEventListener('keydown', (event) => {
+  const scriptureCard = $('#scripture-card');
+  let scripturePointerStart = null;
+  let suppressScriptureClick = false;
+  scriptureCard.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0 ||
+        (event.target instanceof Element && event.target.closest('#refresh-scripture'))) return;
+    scripturePointerStart = { id: event.pointerId, x: event.clientX };
+    scriptureCard.setPointerCapture(event.pointerId);
+  });
+  scriptureCard.addEventListener('pointerup', (event) => {
+    if (!scripturePointerStart || event.pointerId !== scripturePointerStart.id) return;
+    const distance = event.clientX - scripturePointerStart.x;
+    scripturePointerStart = null;
+    if (Math.abs(distance) < 45) return;
+    advanceDailyScripture(distance < 0 ? 1 : -1);
+    suppressScriptureClick = true;
+    window.setTimeout(() => { suppressScriptureClick = false; }, 0);
+  });
+  scriptureCard.addEventListener('pointercancel', () => {
+    scripturePointerStart = null;
+  });
+  scriptureCard.addEventListener('click', (event) => {
+    if (suppressScriptureClick) {
+      event.preventDefault();
+      suppressScriptureClick = false;
+      return;
+    }
+    openScriptureDialog();
+  });
+  scriptureCard.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       openScriptureDialog();
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      advanceDailyScripture(event.key === 'ArrowLeft' ? -1 : 1);
     }
   });
   $('#scripture-dialog-close').addEventListener('click', () => scriptureDialog.close());

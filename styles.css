@@ -385,7 +385,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .quick-nav-button:hover { background: var(--surface-soft); color: var(--ink); }
 .quick-nav-button.is-active { border-color: var(--line); background: var(--surface); color: var(--accent); }
 .scripture-card-wrap { position: relative; width: min(100%, 680px); margin: 27px auto 35px; }
-.scripture-banner { position: relative; display: flex; width: 100%; min-height: 300px; flex-direction: column; align-items: stretch; justify-content: center; margin: 0; padding: 28px; overflow: hidden; border: 0; border-radius: 18px; background: radial-gradient(ellipse at 82% 18%, rgba(245, 188, 126, .42), transparent 35%), var(--banner-background); box-shadow: 0 14px 34px rgba(58, 46, 37, .13); cursor: zoom-in; }
+.scripture-banner { position: relative; display: flex; width: 100%; min-height: 300px; flex-direction: column; align-items: stretch; justify-content: center; margin: 0; padding: 28px; overflow: hidden; border: 0; border-radius: 18px; background: radial-gradient(ellipse at 82% 18%, rgba(245, 188, 126, .42), transparent 35%), var(--banner-background); box-shadow: 0 14px 34px rgba(58, 46, 37, .13); cursor: zoom-in; touch-action: pan-y; }
 .scripture-banner:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .banner-icon { position: absolute; z-index: 1; right: 28px; bottom: 24px; display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid rgba(255,255,255,.35); border-radius: 50%; color: #fff; font-size: 18px; }
 .banner-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
