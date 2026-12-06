@@ -113,4 +113,29 @@ test('accounts only read and update their own goals', async () => {
   assert.equal(firstLogin.status, 200);
   const restoredGoals = await firstUser.get('/api/goals');
   assert.deepEqual(restoredGoals.body.goals.map((item) => item.id), ['goal-one']);
+  const initialBadges = await firstUser.get('/api/badges');
+  assert.equal(initialBadges.status, 200);
+
+  const completedGoal = { ...goal, status: 'Completed', progress: 100 };
+  const completedSave = await firstUser
+    .put('/api/goals')
+    .set('Origin', origin)
+    .send({ goals: [completedGoal] });
+  assert.equal(completedSave.status, 200);
+  const earnedBadges = await firstUser.get('/api/badges');
+  const firstBloom = earnedBadges.body.badges.find((badge) => badge.id === 'first-bloom');
+  assert.equal(firstBloom.rawActionCount, 50);
+  assert.equal(firstBloom.currentHighestTier, 3);
+  assert.ok(firstBloom.milestones.slice(0, 3).every((milestone) => milestone.unlockedAt));
+  assert.ok(firstBloom.milestones.slice(0, 3).every((milestone) => !milestone.baseline));
+
+  const revertedSave = await firstUser
+    .put('/api/goals')
+    .set('Origin', origin)
+    .send({ goals: [goal] });
+  assert.equal(revertedSave.status, 200);
+  const retainedBadges = await firstUser.get('/api/badges');
+  const retainedFirstBloom = retainedBadges.body.badges.find((badge) => badge.id === 'first-bloom');
+  assert.equal(retainedFirstBloom.rawActionCount, 50);
+  assert.equal(retainedFirstBloom.currentHighestTier, 3);
 });

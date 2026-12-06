@@ -10,7 +10,7 @@ Rooted is a faith-based goal planner. Accounts use email and password sign-in; g
 4. Run `npm ci`, `npm test`, `npm run build`, and `npm start`.
 5. Open `http://localhost:3000`.
 
-The server creates the user, goal, and session tables on startup. Goal data is stored in PostgreSQL; only the appearance preference and any not-yet-imported legacy goals remain in browser storage. The Render deployment keeps the existing static-site URL and uses a separate API service with credentialed CORS restricted to the app and API origins.
+The server creates the user, goal, badge-progress, and session tables on startup. Goal data and per-account badge milestone history are stored in PostgreSQL; only the appearance preference and any not-yet-imported legacy goals remain in browser storage. Badge counts use the existing growth-point formula and retain the highest tier reached; tier unlock timestamps are recorded when a threshold is first reached. Existing progress discovered before history tracking began is labeled as earlier progress rather than assigned a fabricated unlock date. The Render deployment keeps the existing static-site URL and uses a separate API service with credentialed CORS restricted to the app and API origins.
 
 ## Existing browser goals
 

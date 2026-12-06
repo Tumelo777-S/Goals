@@ -16,6 +16,29 @@ const SESSION_COOKIE = 'rooted.sid';
 const DIST_DIR = path.join(__dirname, 'dist');
 const statuses = ['Not Started', 'In Progress', 'Completed', 'Paused'];
 const frequencies = ['once', 'daily', 'weekly', 'monthly'];
+const badgeDefinitions = [
+  { id: 'first-bloom', name: 'First Bloom', icon: '🌱', points: 10, description: 'Celebrate the first steps you take toward a goal.' },
+  { id: 'steady-roots', name: 'Steady Roots', icon: '🌿', points: 60, description: 'Keep showing up and tending the goals that matter.' },
+  { id: 'faithful-flourish', name: 'Faithful Flourish', icon: '🌼', points: 150, description: 'Build momentum through faithful, consistent progress.' },
+  { id: 'harvest-heart', name: 'Harvest Heart', icon: '🧺', points: 300, description: 'Celebrate the harvest of your completed efforts.' },
+  { id: 'radiant-legacy', name: 'Radiant Legacy', icon: '🏆', points: 600, description: 'A remarkable collection of purpose-filled progress.' }
+];
+const milestoneMultipliers = [1, 3, 5, 10, 25, 50, 100, 150, 250, 500, 1000];
+
+function calculateGrowthPoints(goals) {
+  const completedSteps = goals.reduce((total, goal) =>
+    total + (Array.isArray(goal.steps) ? goal.steps.filter((step) => step.done).length : 0), 0);
+  const completedGoals = goals.filter((goal) => goal.status === 'Completed').length;
+  return completedSteps * 10 + completedGoals * 50 +
+    Math.floor(completedSteps / 5) * 20 + Math.floor(completedGoals / 3) * 40;
+}
+
+function badgeMilestones(badge) {
+  return milestoneMultipliers.map((multiplier, index) => ({
+    tier: index + 1,
+    threshold: badge.points * multiplier
+  }));
+}
 
 function isValidDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -89,6 +112,17 @@ async function initializeDatabase(pool) {
     )
   `);
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS rooted_badge_progress (
+      user_id UUID NOT NULL REFERENCES rooted_users(id) ON DELETE CASCADE,
+      badge_id TEXT NOT NULL,
+      raw_action_count INTEGER NOT NULL DEFAULT 0,
+      current_highest_tier INTEGER NOT NULL DEFAULT 0,
+      unlocked_tiers JSONB NOT NULL DEFAULT '[]'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (user_id, badge_id)
+    )
+  `);
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS rooted_sessions (
       sid VARCHAR NOT NULL PRIMARY KEY,
       sess TEXT NOT NULL,
@@ -105,6 +139,54 @@ async function insertGoals(client, userId, goals) {
       [userId, goal.id, JSON.stringify(goal)]
     );
   }
+}
+
+async function syncBadgeProgress(client, userId, growthPoints) {
+  const result = await client.query(
+    'SELECT badge_id, raw_action_count, current_highest_tier, unlocked_tiers FROM rooted_badge_progress WHERE user_id = $1 FOR UPDATE',
+    [userId]
+  );
+  const existing = new Map(result.rows.map((row) => [row.badge_id, row]));
+  const unlockedAt = new Date().toISOString();
+  const badges = [];
+
+  for (const badge of badgeDefinitions) {
+    const row = existing.get(badge.id);
+    const rawActionCount = Math.max(Number(row?.raw_action_count || 0), growthPoints);
+    const unlockedTiers = Array.isArray(row?.unlocked_tiers) ? row.unlocked_tiers : [];
+    const unlockedSet = new Set(unlockedTiers.map((item) => Number(item.tier)));
+    for (const milestone of badgeMilestones(badge)) {
+      if (rawActionCount >= milestone.threshold && !unlockedSet.has(milestone.tier)) {
+        unlockedTiers.push({ tier: milestone.tier, unlockedAt, baseline: !row });
+        unlockedSet.add(milestone.tier);
+      }
+    }
+    const currentHighestTier = Math.max(
+      Number(row?.current_highest_tier || 0),
+      ...unlockedTiers.map((item) => Number(item.tier))
+    );
+    await client.query(`
+      INSERT INTO rooted_badge_progress
+        (user_id, badge_id, raw_action_count, current_highest_tier, unlocked_tiers, updated_at)
+      VALUES ($1, $2, $3, $4, $5::jsonb, NOW())
+      ON CONFLICT (user_id, badge_id) DO UPDATE SET
+        raw_action_count = EXCLUDED.raw_action_count,
+        current_highest_tier = EXCLUDED.current_highest_tier,
+        unlocked_tiers = EXCLUDED.unlocked_tiers,
+        updated_at = NOW()
+    `, [userId, badge.id, rawActionCount, currentHighestTier, JSON.stringify(unlockedTiers)]);
+    badges.push({
+      ...badge,
+      rawActionCount,
+      currentHighestTier,
+      milestones: badgeMilestones(badge).map((milestone) => ({
+        ...milestone,
+        ...(unlockedTiers.find((item) => Number(item.tier) === milestone.tier) || {}),
+        unlockedAt: unlockedTiers.find((item) => Number(item.tier) === milestone.tier)?.unlockedAt || null
+      }))
+    });
+  }
+  return badges;
 }
 
 function parseAllowedOrigins(value) {
@@ -307,6 +389,29 @@ function createApp(pool, options = {}) {
     res.json({ goals: result.rows.map((row) => row.goal_data) });
   }));
 
+  app.get('/api/badges', requireUser, asyncRoute(async (req, res) => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(
+        'SELECT goal_data FROM rooted_goals WHERE user_id = $1',
+        [req.session.userId]
+      );
+      const badges = await syncBadgeProgress(
+        client,
+        req.session.userId,
+        calculateGrowthPoints(result.rows.map((row) => row.goal_data))
+      );
+      await client.query('COMMIT');
+      res.json({ badges });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }));
+
   app.put('/api/goals', verifyOrigin, requireUser, asyncRoute(async (req, res) => {
     const parsed = goalsSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: validationMessage(parsed.error) });
@@ -320,14 +425,19 @@ function createApp(pool, options = {}) {
       await client.query('BEGIN');
       await client.query('DELETE FROM rooted_goals WHERE user_id = $1', [req.session.userId]);
       await insertGoals(client, req.session.userId, parsed.data.goals);
+      const badges = await syncBadgeProgress(
+        client,
+        req.session.userId,
+        calculateGrowthPoints(parsed.data.goals)
+      );
       await client.query('COMMIT');
+      res.json({ saved: parsed.data.goals.length, badges });
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
     } finally {
       client.release();
     }
-    res.json({ saved: parsed.data.goals.length });
   }));
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found.' }));

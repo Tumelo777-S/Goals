@@ -37,6 +37,7 @@
         <button class="nav-item is-active" data-view="dashboard"><span class="nav-icon">⌂</span>Overview</button>
         <button class="nav-item" data-view="calendar"><span class="nav-icon">▦</span>Calendar</button>
         <button class="nav-item" data-view="goals"><span class="nav-icon">☷</span>All goals <span class="nav-count" id="goal-count">0</span></button>
+        <button class="nav-item" data-view="badges"><span class="nav-icon">✦</span>Badges</button>
         <button class="nav-item" data-view="personalization"><span class="nav-icon">⚙</span>Personalization</button>
       </nav>
       <div class="sidebar-bottom">
@@ -63,6 +64,7 @@
         <button class="quick-nav-button is-active" data-view="dashboard" type="button">Overview</button>
         <button class="quick-nav-button" data-view="calendar" type="button">Calendar</button>
         <button class="quick-nav-button" data-view="goals" type="button">All goals</button>
+        <button class="quick-nav-button" data-view="badges" type="button">Badges</button>
         <button class="quick-nav-button" data-view="personalization" type="button">Personalization</button>
       </nav>
 
@@ -90,18 +92,6 @@
           <button class="focus-tab" data-focus="year" role="tab" aria-selected="false">Yearly blueprint</button>
         </div>
         <div class="stats-grid" id="stats-grid"></div>
-        <section class="achievement-card" aria-labelledby="achievement-title">
-          <div class="achievement-heading">
-            <div><p class="eyebrow">LITTLE STEPS, LOVELY GROWTH</p><h2 id="achievement-title">Your growth badges</h2><p id="achievement-summary"></p></div>
-            <div class="achievement-score"><strong id="growth-points">0</strong><span>growth points</span></div>
-          </div>
-          <div class="badge-progress-wrap">
-            <div class="badge-progress-label"><span id="next-badge-label"></span><strong id="next-badge-points"></strong></div>
-            <div class="progress-track" id="badge-progress" role="progressbar" aria-label="Progress toward next badge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="badge-progress-fill"></span></div>
-            <small>Earn 10 points per action step, 50 per finished goal, plus bonuses for every 5 steps and 3 goals completed.</small>
-          </div>
-          <div class="badge-grid" id="badge-grid" aria-label="Badge collection"></div>
-        </section>
         <div class="section-title-row"><div><p class="eyebrow" id="focus-eyebrow">YOUR MONTHLY FOCUS</p><h2 id="focus-title">Goals to grow into</h2></div><button class="text-button" id="view-all-goals">View all goals <span>→</span></button></div>
         <div id="dashboard-goals" class="goal-grid"></div>
         <section class="next-step-card" id="empty-invite">
@@ -121,6 +111,19 @@
         <div class="page-heading"><div><h1>Your goals</h1></div><button class="button button-primary" id="add-goal-list">＋ New goal</button></div>
         <div class="filter-bar"><label class="search-box"><span>⌕</span><input id="goal-search" type="search" placeholder="Search goals or scripture..." aria-label="Search goals or scripture"></label><select id="filter-timeframe" aria-label="Filter by timeframe"><option value="all">All timeframes</option><option value="month">This month</option><option value="year">Upcoming year</option></select><select id="filter-status" aria-label="Filter by status"><option value="all">All statuses</option><option>Not Started</option><option>In Progress</option><option>Completed</option><option>Paused</option></select><select id="filter-where" aria-label="Filter by area"><option value="all">All areas</option></select></div>
         <div class="list-summary" id="list-summary"></div><div id="all-goals" class="goal-grid"></div>
+      </section>
+
+      <section class="view-panel hidden" id="badges-view" aria-labelledby="badges-heading">
+        <div class="page-heading badge-page-heading">
+          <div><p class="eyebrow">LITTLE STEPS, LOVELY GROWTH</p><h1 id="badges-heading">Your badges</h1><p id="achievement-summary"></p></div>
+          <div class="achievement-score"><strong id="growth-points">0</strong><span>growth points</span></div>
+        </div>
+        <section class="badge-overview" aria-label="Badge progress">
+          <div class="badge-progress-label"><span id="next-badge-label"></span><strong id="next-badge-points"></strong></div>
+          <div class="progress-track" id="badge-progress" role="progressbar" aria-label="Progress toward next badge milestone" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="badge-progress-fill"></span></div>
+          <small>Earn 10 points per completed action step, 50 per finished goal, plus bonuses for every 5 steps and 3 goals completed.</small>
+        </section>
+        <div class="badge-grid" id="badge-grid" aria-label="Badge collection"></div>
       </section>
 
       <section class="view-panel hidden" id="personalization-view" aria-labelledby="personalization-heading">
@@ -161,6 +164,7 @@
     <button class="mobile-nav-button is-active" data-view="dashboard" data-focus="month"><span>⌂</span><small>Overview</small></button>
     <button class="mobile-nav-button" data-view="calendar"><span>▦</span><small>Calendar</small></button>
     <button class="mobile-nav-button" data-view="goals"><span>☷</span><small>Goals</small></button>
+    <button class="mobile-nav-button" data-view="badges"><span>✦</span><small>Badges</small></button>
     <button class="mobile-nav-button" data-view="personalization"><span>⚙</span><small>Personalize</small></button>
   </nav>
 
@@ -195,6 +199,11 @@
   <dialog class="scripture-dialog" id="scripture-dialog" aria-labelledby="scripture-dialog-title">
     <div class="dialog-header"><div><p class="eyebrow">SCRIPTURE FOR TODAY</p><h2 id="scripture-dialog-title">A moment to reflect</h2></div><button type="button" class="icon-button" id="scripture-dialog-close" aria-label="Close scripture">×</button></div>
     <p id="expanded-scripture"></p><strong id="expanded-reference"></strong>
+  </dialog>
+
+  <dialog class="badge-dialog" id="badge-dialog" aria-labelledby="badge-dialog-title">
+    <div class="dialog-header"><div><p class="eyebrow">BADGE DETAILS</p><h2 id="badge-dialog-title"></h2></div><button type="button" class="icon-button" id="badge-dialog-close" aria-label="Close badge details">×</button></div>
+    <div id="badge-dialog-content"></div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

@@ -18,12 +18,13 @@ const themes = {
 };
 const defaultPersonalization = { scriptureSize: 'medium', compactCards: false, reduceMotion: false };
 const growthBadges = [
-  { name: 'First Bloom', icon: '🌱', points: 10 },
-  { name: 'Steady Roots', icon: '🌿', points: 60 },
-  { name: 'Faithful Flourish', icon: '🌼', points: 150 },
-  { name: 'Harvest Heart', icon: '🧺', points: 300 },
-  { name: 'Radiant Legacy', icon: '🏆', points: 600 }
+  { id: 'first-bloom', name: 'First Bloom', icon: '🌱', points: 10, description: 'Celebrate the first steps you take toward a goal.' },
+  { id: 'steady-roots', name: 'Steady Roots', icon: '🌿', points: 60, description: 'Keep showing up and tending the goals that matter.' },
+  { id: 'faithful-flourish', name: 'Faithful Flourish', icon: '🌼', points: 150, description: 'Build momentum through faithful, consistent progress.' },
+  { id: 'harvest-heart', name: 'Harvest Heart', icon: '🧺', points: 300, description: 'Celebrate the harvest of your completed efforts.' },
+  { id: 'radiant-legacy', name: 'Radiant Legacy', icon: '🏆', points: 600, description: 'A remarkable collection of purpose-filled progress.' }
 ];
+const milestoneMultipliers = [1, 3, 5, 10, 25, 50, 100, 150, 250, 500, 1000];
 const configuredApiOrigin = window.ROOTED_API_BASE
   || (window.location.hostname === 'rooted-goal-blueprint.onrender.com'
     ? 'https://rooted-goal-blueprint-api.onrender.com'
@@ -36,6 +37,7 @@ let authMode = 'login';
 let goalSaveQueue = Promise.resolve();
 const state = {
   goals: [],
+  badges: [],
   view: 'dashboard',
   focus: 'month',
   calendarMode: 'month',
@@ -49,6 +51,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const goalDialog = $('#goal-dialog');
 const reflectionDialog = $('#reflection-dialog');
+const badgeDialog = $('#badge-dialog');
 const toast = $('#toast');
 let toastTimer;
 
@@ -112,7 +115,10 @@ function persistGoals() {
   const operation = goalSaveQueue.then(() => apiRequest('/api/goals', {
     method: 'PUT',
     body: JSON.stringify({ goals: JSON.parse(snapshot) })
-  }));
+  })).then((result) => {
+    if (Array.isArray(result.badges)) state.badges = result.badges;
+    return result;
+  });
   goalSaveQueue = operation.catch(() => undefined);
   return operation.then(() => true, (error) => {
     console.error('Could not save goals:', error);
@@ -214,42 +220,89 @@ function growthProgress() {
   const completedGoals = state.goals.filter((goal) => goal.status === 'Completed').length;
   const points = completedSteps * 10 + completedGoals * 50 +
     Math.floor(completedSteps / 5) * 20 + Math.floor(completedGoals / 3) * 40;
-  const badges = growthBadges.map((badge) => ({ ...badge, earned: points >= badge.points }));
-  return { completedSteps, completedGoals, points, badges };
+  return { completedSteps, completedGoals, points, badges: state.badges };
 }
 
 function renderAchievements() {
   const progress = growthProgress();
-  const earned = progress.badges.filter((badge) => badge.earned);
-  const nextBadge = progress.badges.find((badge) => !badge.earned);
-  const previousThreshold = earned.length ? earned[earned.length - 1].points : 0;
-  const percentage = nextBadge
-    ? Math.min(100, Math.round(((progress.points - previousThreshold) / (nextBadge.points - previousThreshold)) * 100))
+  const milestones = progress.badges.flatMap((badge) => badge.milestones.map((milestone) => ({
+    ...milestone,
+    badge
+  }))).sort((a, b) => a.threshold - b.threshold);
+  const nextMilestone = milestones.find((milestone) => !milestone.unlockedAt);
+  const previousThreshold = nextMilestone
+    ? milestones.filter((milestone) => milestone.unlockedAt).slice(-1)[0]?.threshold || 0
+    : progress.points;
+  const badgeActionCount = Math.max(progress.points, ...progress.badges.map((badge) => badge.rawActionCount));
+  const percentage = nextMilestone
+    ? Math.max(0, Math.min(100, Math.round(((badgeActionCount - previousThreshold) / (nextMilestone.threshold - previousThreshold)) * 100)))
     : 100;
 
-  $('#growth-points').textContent = progress.points.toLocaleString();
+  $('#growth-points').textContent = badgeActionCount.toLocaleString();
   $('#achievement-summary').textContent = `${progress.completedSteps} action milestones and ${progress.completedGoals} completed ${progress.completedGoals === 1 ? 'goal' : 'goals'} celebrated.`;
-  $('#next-badge-label').textContent = nextBadge ? `Next badge: ${nextBadge.name}` : 'Every badge earned!';
-  $('#next-badge-points').textContent = nextBadge ? `${nextBadge.points - progress.points} points to go` : 'Collection complete';
+  $('#next-badge-label').textContent = nextMilestone ? `Next milestone: ${nextMilestone.badge.name} — Tier ${nextMilestone.tier}` : 'Every badge milestone earned!';
+  $('#next-badge-points').textContent = nextMilestone ? `${Math.max(0, nextMilestone.threshold - badgeActionCount)} points to go` : 'Collection complete';
   $('#badge-progress').setAttribute('aria-valuenow', String(percentage));
   $('#badge-progress-fill').style.width = `${percentage}%`;
-  $('#badge-grid').innerHTML = progress.badges.map((badge) => `
-    <div class="badge-item ${badge.earned ? 'is-earned' : 'is-locked'}" aria-label="${escapeHTML(badge.name)}: ${badge.earned ? 'earned' : `${badge.points} points required`}">
+  $('#badge-grid').innerHTML = growthBadges.map((definition) => {
+    const badge = progress.badges.find((item) => item.id === definition.id) || {
+      ...definition,
+      rawActionCount: 0,
+      currentHighestTier: 0,
+      milestones: milestoneMultipliers.map((multiplier, index) => ({
+        tier: index + 1,
+        threshold: definition.points * multiplier,
+        unlockedAt: null
+      }))
+    };
+    const earned = badge.currentHighestTier > 0;
+    return `<button type="button" class="badge-item ${earned ? 'is-earned' : 'is-locked'}" data-badge-id="${badge.id}" aria-label="${escapeHTML(badge.name)}: ${earned ? `Tier ${badge.currentHighestTier} earned` : `${badge.points} points required`}">
       <span class="badge-mark" aria-hidden="true">${badge.icon}</span>
       <strong>${escapeHTML(badge.name)}</strong>
-      <small>${badge.earned ? 'Earned' : `${badge.points} pts`}</small>
-    </div>`).join('');
+      <span class="badge-tier-pill">${earned ? `Tier ${badge.currentHighestTier}` : 'Locked'}</span>
+    </button>`;
+  }).join('');
 }
 
 function celebrateMilestone(previousProgress, message) {
   const currentProgress = growthProgress();
-  const newlyEarned = currentProgress.badges.filter((badge) =>
-    badge.earned && !previousProgress.badges.some((previous) => previous.name === badge.name && previous.earned)
-  );
+  const newlyEarned = currentProgress.badges.flatMap((badge) => {
+    const previous = previousProgress.badges.find((item) => item.id === badge.id);
+    return badge.milestones.filter((milestone) =>
+      milestone.unlockedAt && !previous?.milestones.some((previousMilestone) => previousMilestone.tier === milestone.tier && previousMilestone.unlockedAt)
+    ).map((milestone) => `${badge.name} Tier ${milestone.tier}`);
+  });
   const earnedBadges = newlyEarned.length
-    ? ` Badge unlocked: ${newlyEarned.map((badge) => badge.name).join(', ')}!`
+    ? ` Badge milestone unlocked: ${newlyEarned.join(', ')}!`
     : '';
   showToast(`${message} +${currentProgress.points - previousProgress.points} growth points.${earnedBadges}`);
+}
+
+function openBadgeDetails(id) {
+  const definition = growthBadges.find((badge) => badge.id === id);
+  const badge = state.badges.find((item) => item.id === id);
+  if (!definition || !badge) return;
+  const nextMilestone = badge.milestones.find((milestone) => !milestone.unlockedAt);
+  const remaining = nextMilestone ? Math.max(0, nextMilestone.threshold - badge.rawActionCount) : 0;
+  $('#badge-dialog-title').textContent = definition.name;
+  const previousMilestone = nextMilestone
+    ? badge.milestones.find((milestone) => milestone.tier === nextMilestone.tier - 1)
+    : null;
+  const progressStart = previousMilestone ? previousMilestone.threshold : 0;
+  const milestoneProgress = nextMilestone
+    ? Math.max(0, Math.min(100, Math.round(((badge.rawActionCount - progressStart) / (nextMilestone.threshold - progressStart)) * 100)))
+    : 100;
+  $('#badge-dialog-content').innerHTML = `
+    <div class="badge-detail-hero ${badge.currentHighestTier ? 'is-earned' : 'is-locked'}"><span aria-hidden="true">${definition.icon}</span><strong>${badge.currentHighestTier ? `Tier ${badge.currentHighestTier}` : 'Not earned yet'}</strong></div>
+    <p class="badge-detail-description">${escapeHTML(definition.description)}</p>
+    <section class="badge-detail-progress" aria-label="Progress to next milestone">
+      <div class="badge-progress-label"><span>${nextMilestone ? `Tier ${nextMilestone.tier} milestone` : 'All milestones complete'}</span><strong>${nextMilestone ? `${remaining} points to go` : 'Complete'}</strong></div>
+      ${nextMilestone ? `<div class="progress-track"><span style="width:${milestoneProgress}%"></span></div>` : ''}
+    </section>
+    <section class="badge-history"><h3>Milestone history</h3>${badge.milestones.some((milestone) => milestone.unlockedAt)
+      ? `<ol>${badge.milestones.filter((milestone) => milestone.unlockedAt).map((milestone) => `<li><span>Tier ${milestone.tier}</span>${milestone.baseline ? '<span>Earned before tracking</span>' : `<time datetime="${escapeHTML(milestone.unlockedAt)}">${escapeHTML(new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(milestone.unlockedAt)))}</time>`}</li>`).join('')}</ol>`
+      : '<p>No milestones unlocked yet. Keep taking small steps.</p>'}</section>`;
+  badgeDialog.showModal();
 }
 
 function renderGoalCard(goal) {
@@ -758,9 +811,14 @@ function showAuthScreen(message = '', success = false) {
 }
 
 async function enterApp(user) {
-  const result = await apiRequest('/api/goals');
+  const [result, badgeResult] = await Promise.all([
+    apiRequest('/api/goals'),
+    apiRequest('/api/badges')
+  ]);
   if (!Array.isArray(result.goals)) throw new Error('The saved goals could not be loaded.');
+  if (!Array.isArray(badgeResult.badges)) throw new Error('Your badge progress could not be loaded.');
   state.goals = result.goals;
+  state.badges = badgeResult.badges;
   $('#account-email').textContent = user.email;
   $('#auth-view').hidden = true;
   $('#app-layout').hidden = false;
@@ -849,6 +907,7 @@ async function signOut() {
   try {
     await apiRequest('/api/auth/logout', { method: 'POST', body: '{}' });
     state.goals = [];
+    state.badges = [];
     $('#legacy-import-banner').hidden = true;
     render();
     setAuthMode('login');
@@ -890,6 +949,14 @@ function bindEvents() {
     $(selector).addEventListener('click', () => openGoalDialog());
   });
   $('#view-all-goals').addEventListener('click', () => changeView('goals'));
+  $('#badge-grid').addEventListener('click', (event) => {
+    const item = event.target.closest('[data-badge-id]');
+    if (item) openBadgeDetails(item.dataset.badgeId);
+  });
+  $('#badge-dialog-close').addEventListener('click', () => badgeDialog.close());
+  badgeDialog.addEventListener('click', (event) => {
+    if (event.target === badgeDialog) badgeDialog.close();
+  });
   $('#goal-form').addEventListener('submit', saveGoalFromForm);
   $('#cancel-goal').addEventListener('click', () => goalDialog.close());
   $('.dialog-close').addEventListener('click', () => goalDialog.close());
