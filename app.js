@@ -903,6 +903,11 @@ function bindEvents() {
   ['#filter-timeframe', '#filter-status', '#filter-where'].forEach((selector) => $(selector).addEventListener('change', renderAllGoals));
 
   document.addEventListener('click', (event) => {
+    if (event.target instanceof Element &&
+        !event.target.closest('#sidebar, #mobile-menu') &&
+        $('#sidebar').classList.contains('sidebar-open')) {
+      setSidebarOpen(false, false);
+    }
     if (!event.target.closest('.export-wrap')) {
       $('#export-menu').classList.add('hidden');
       $('#export-button').setAttribute('aria-expanded', 'false');
@@ -1082,7 +1087,7 @@ function bindEvents() {
   });
 }
 
-function setSidebarOpen(open) {
+function setSidebarOpen(open, restoreFocus = true) {
   const sidebar = $('#sidebar');
   if (sidebar.classList.contains('sidebar-open') === open) return;
   sidebar.classList.toggle('sidebar-open', open);
@@ -1091,7 +1096,7 @@ function setSidebarOpen(open) {
   $('#mobile-menu').setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
   document.body.classList.toggle('sidebar-open', open);
   if (open) $('.nav-item[data-view]', sidebar).focus();
-  else $('#mobile-menu').focus();
+  else if (restoreFocus) $('#mobile-menu').focus();
 }
 
 function applyTheme(theme) {
