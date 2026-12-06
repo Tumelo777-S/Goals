@@ -1,5 +1,13 @@
 const STORAGE_KEY = 'rooted-goals-v1';
 const THEME_KEY = 'rooted-theme-v1';
+const themes = {
+  light: { label: 'Light', color: '#f7f7f7' },
+  dark: { label: 'Dark', color: '#121212' },
+  paper: { label: 'Paper', color: '#fbf7f0' },
+  sage: { label: 'Sage', color: '#f2f5f0' },
+  ocean: { label: 'Ocean', color: '#f1f6f8' },
+  rose: { label: 'Rose', color: '#fbf3f4' }
+};
 const configuredApiOrigin = window.ROOTED_API_BASE
   || (window.location.hostname === 'rooted-goal-blueprint.onrender.com'
     ? 'https://rooted-goal-blueprint-api.onrender.com'
@@ -173,13 +181,13 @@ function renderStats() {
     goal.date && goal.date >= today && goal.date <= dateKey(nextWeek) && goal.status !== 'Completed'
   ).length;
   const stats = [
-    { label: 'GOALS IN VIEW', value: goals.length, detail: state.focus === 'month' ? 'This month' : 'This year', icon: '✳', color: 'sage' },
-    { label: 'AVERAGE PROGRESS', value: `${average}%`, detail: `Across ${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`, icon: '↗', color: 'peach' },
-    { label: 'UP NEXT', value: deadlineCount, detail: 'Due in the next 7 days', icon: '◷', color: 'lavender' }
+    { label: 'GOALS IN VIEW', value: goals.length, detail: state.focus === 'month' ? 'This month' : 'This year' },
+    { label: 'AVERAGE PROGRESS', value: `${average}%`, detail: `Across ${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}` },
+    { label: 'UP NEXT', value: deadlineCount, detail: 'Due in the next 7 days' }
   ];
   $('#stats-grid').innerHTML = stats.map((stat) => `
-    <article class="stat-card"><span class="stat-icon ${stat.color}">${stat.icon}</span>
-      <div class="stat-label">${stat.label}</div><strong>${stat.value}</strong><small>${stat.detail}</small>
+    <article class="stat-card"><div class="stat-label">${stat.label}</div>
+      <strong>${stat.value}</strong><small>${stat.detail}</small>
     </article>`).join('');
 }
 
@@ -248,7 +256,7 @@ function renderDashboard() {
   $('#dashboard-goals').innerHTML = goals.slice(0, 4).map(renderGoalCard).join('');
   $('#empty-invite').classList.toggle('hidden', state.goals.length !== 0);
   if (state.goals.length && !goals.length) {
-    $('#dashboard-goals').innerHTML = '<div class="empty-state"><span>✳</span><h3>No goals in this view just yet.</h3><p>Create a goal for this timeframe.</p></div>';
+    $('#dashboard-goals').innerHTML = '<div class="empty-state"><h3>No goals in this view just yet.</h3><p>Create a goal for this timeframe.</p></div>';
   }
 }
 
@@ -781,7 +789,7 @@ function bindEvents() {
     state.focus = tab.dataset.focus;
     renderDashboard();
   }));
-  ['#add-goal-top', '#empty-add-goal', '#add-goal-calendar', '#add-goal-list'].forEach((selector) => {
+  ['#empty-add-goal', '#add-goal-calendar', '#add-goal-list'].forEach((selector) => {
     $(selector).addEventListener('click', () => openGoalDialog());
   });
   $('#view-all-goals').addEventListener('click', () => changeView('goals'));
@@ -929,42 +937,32 @@ function bindEvents() {
     state.scriptureOffset++;
     renderDailyScripture();
   });
-  $('#theme-toggle').addEventListener('click', toggleTheme);
+  $('#theme-picker').addEventListener('change', (event) => {
+    const theme = event.target.value;
+    applyTheme(theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch (error) {
+      console.error('Could not save appearance preference:', error);
+      showToast('Your appearance preference could not be saved.');
+    }
+  });
   $('#mobile-menu').addEventListener('click', () => $('#sidebar').classList.toggle('sidebar-open'));
 }
 
 function applyTheme(theme) {
-  const themes = {
-    light: { label: 'Light', icon: '☼', color: '#f7f7f7' },
-    dark: { label: 'Dark', icon: '☾', color: '#121212' },
-    paper: { label: 'Warm paper', icon: '◒', color: '#fbf7f0' }
-  };
   if (!themes[theme]) return;
   document.documentElement.dataset.theme = theme;
-  $('#theme-toggle').textContent = themes[theme].icon;
-  $('#theme-toggle').title = `Color theme: ${themes[theme].label}. Click to switch.`;
-  $('#theme-toggle').setAttribute('aria-label', `Color theme: ${themes[theme].label}. Click to switch.`);
+  $('#theme-picker').value = theme;
+  $('#theme-picker').title = `Color theme: ${themes[theme].label}.`;
   document.querySelector('meta[name="theme-color"]').content = themes[theme].color;
-}
-
-function toggleTheme() {
-  const themes = ['light', 'dark', 'paper'];
-  const current = themes.indexOf(document.documentElement.dataset.theme || 'light');
-  const theme = themes[(current + 1) % themes.length];
-  applyTheme(theme);
-  try {
-    localStorage.setItem(THEME_KEY, theme);
-  } catch (error) {
-    console.error('Could not save appearance preference:', error);
-    showToast('Your appearance preference could not be saved.');
-  }
 }
 
 async function initialize() {
   let theme = 'light';
   try {
     const savedTheme = localStorage.getItem(THEME_KEY);
-    if (savedTheme === 'dark' || savedTheme === 'light' || savedTheme === 'paper') theme = savedTheme;
+    if (Object.prototype.hasOwnProperty.call(themes, savedTheme)) theme = savedTheme;
   } catch (error) {
     console.error('Could not read appearance preference:', error);
   }

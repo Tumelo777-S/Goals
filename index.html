@@ -39,7 +39,7 @@
         <button class="nav-item" data-view="goals"><span class="nav-icon">☷</span>All goals <span class="nav-count" id="goal-count">0</span></button>
       </nav>
       <div class="sidebar-bottom">
-        <div class="profile-chip"><span class="profile-avatar">✦</span><span><strong id="account-email"></strong><small>Signed in</small></span></div>
+        <div class="profile-chip"><span><strong id="account-email"></strong><small>Signed in</small></span></div>
         <button class="text-button account-logout" id="logout-button" type="button">Sign out</button>
       </div>
     </aside>
@@ -49,12 +49,18 @@
         <button class="mobile-brand" id="mobile-menu" aria-label="Open navigation">r.</button>
         <div class="breadcrumbs">MY SPACE <span>/</span> <strong id="breadcrumb-current">OVERVIEW</strong></div>
         <div class="topbar-actions">
-          <button class="icon-button theme-toggle" id="theme-toggle" title="Switch color theme" aria-label="Switch color theme">◐</button>
+          <select class="theme-picker" id="theme-picker" aria-label="Choose color theme" title="Choose color theme">
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="paper">Paper</option>
+            <option value="sage">Sage</option>
+            <option value="ocean">Ocean</option>
+            <option value="rose">Rose</option>
+          </select>
           <div class="export-wrap"><button class="icon-button" id="export-button" title="Export backup" aria-label="Export backup" aria-expanded="false">↥</button><div class="export-menu hidden" id="export-menu"><button id="export-json">Download JSON</button><button id="export-csv">Download CSV</button></div></div>
           <button class="icon-button" id="import-button" title="Import backup" aria-label="Import backup">↧</button>
           <button class="icon-button" id="print-button" title="Print blueprint or save as PDF" aria-label="Print blueprint or save as PDF">▤</button>
           <input type="file" id="import-file" accept=".json,.csv,application/json,text/csv" hidden>
-          <button class="button button-primary top-add" id="add-goal-top"><span>＋</span> New goal</button>
         </div>
       </header>
 
@@ -74,7 +80,6 @@
       <section class="view-panel" id="dashboard-view">
         <div class="welcome-row">
           <div><p class="eyebrow" id="today-label">YOUR INTENTION, MADE VISIBLE</p><h1>A life of purpose,<br><em>one step at a time.</em></h1></div>
-          <div class="welcome-flower" aria-hidden="true">✳</div>
         </div>
         <div class="focus-tabs" role="tablist" aria-label="Goal timeframe">
           <button class="focus-tab is-selected" data-focus="month" role="tab" aria-selected="true">This month <span id="month-tab-label"></span></button>
@@ -84,7 +89,7 @@
         <div class="section-title-row"><div><p class="eyebrow" id="focus-eyebrow">YOUR MONTHLY FOCUS</p><h2 id="focus-title">Goals to grow into</h2></div><button class="text-button" id="view-all-goals">View all goals <span>→</span></button></div>
         <div id="dashboard-goals" class="goal-grid"></div>
         <section class="next-step-card" id="empty-invite">
-          <div class="next-step-icon">✦</div><div><h3>Begin with what’s on your heart.</h3></div>
+          <div><h3>Begin with what’s on your heart.</h3></div>
           <button class="button button-outline" id="empty-add-goal">Create your first goal <span>→</span></button>
         </section>
       </section>
