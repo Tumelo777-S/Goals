@@ -366,6 +366,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .export-menu button:hover { background: var(--surface-soft); }
 .icon-button { display: inline-grid; width: 37px; height: 37px; flex: 0 0 auto; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--muted); cursor: pointer; font-size: 18px; transition: background .2s, color .2s, border-color .2s; }
 .icon-button:hover { border-color: var(--green); background: var(--green-wash); color: var(--green-dark); }
+.icon-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .button { display: inline-flex; max-width: 100%; min-height: 40px; align-items: center; justify-content: center; gap: 8px; padding: 8px 16px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; line-height: 1.35; text-align: center; white-space: normal; transition: transform .18s, background .18s, border-color .18s; }
 .button:hover { transform: translateY(-1px); }
 .button-primary { background: var(--accent); color: #ffffff; }
