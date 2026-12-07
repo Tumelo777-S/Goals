@@ -451,26 +451,32 @@ function renderGoalDetail() {
       </div>
     </div>
     <div class="goal-detail-content">
-      <p class="eyebrow">YOUR GOAL</p>
-      <h1 id="goal-detail-title">${escapeHTML(goal.title)}</h1>
-      <div class="goal-detail-progress">
-        <div class="goal-detail-progress-label"><span>Progress</span><strong>${progress}%</strong></div>
-        <div class="progress-track" role="progressbar" aria-label="Goal progress" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress}%"></span></div>
+      <div class="goal-detail-columns">
+        <section class="goal-detail-panel goal-detail-overview" aria-label="Goal overview">
+          <p class="eyebrow">YOUR GOAL</p>
+          <h1 id="goal-detail-title">${escapeHTML(goal.title)}</h1>
+          <div class="goal-detail-progress">
+            <div class="goal-detail-progress-label"><span>Progress</span><strong>${progress}%</strong></div>
+            <div class="progress-track" role="progressbar" aria-label="Goal progress" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress}%"></span></div>
+          </div>
+          <div class="goal-detail-meta">
+            <span class="status-pill status-${statusClass(goal.status)}">${escapeHTML(goal.status || 'Not Started')}</span>
+            ${goal.where ? `<span>${escapeHTML(goal.where)}</span>` : ''}
+          </div>
+          ${goal.date ? `<div class="goal-date-card" aria-label="Date to be accomplished">${iconSvg('clock')}<span><small>DATE TO BE ACCOMPLISHED</small><time datetime="${escapeHTML(goal.date)}">${escapeHTML(new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(dateFromKey(goal.date)))}</time></span></div>` : ''}
+          ${goal.what ? `<section class="goal-detail-section"><h2>What I’ll do</h2><p>${escapeHTML(goal.what)}</p></section>` : ''}
+          ${goal.why ? `<section class="goal-detail-section"><h2>Why it matters</h2><p>${escapeHTML(goal.why)}</p></section>` : ''}
+          ${reference || words ? `<section class="goal-detail-scripture"><p class="eyebrow">SCRIPTURE</p>${reference ? `<h2>${escapeHTML(reference)}</h2>` : ''}${words ? `<p>${escapeHTML(words)}</p>` : ''}</section>` : ''}
+        </section>
+        <section class="goal-detail-panel goal-detail-plan" aria-label="Steps and reflection">
+          <section class="goal-detail-section goal-detail-steps">
+            <div class="goal-detail-section-heading"><div><p class="eyebrow">SMALL, FAITHFUL ACTIONS</p><h2>Steps</h2></div><span>${steps.filter((step) => step.done).length} of ${steps.length} complete</span></div>
+            ${steps.length ? `<div class="goal-detail-step-list">${steps.map((step, index) => `<label class="goal-detail-step ${step.done ? 'is-done' : ''}"><input class="step-check" type="checkbox" data-id="${escapeHTML(goal.id)}" data-step="${index}" ${step.done ? 'checked' : ''}><span>${escapeHTML(step.text)}</span></label>`).join('')}</div>` : '<p class="goal-detail-empty">Add a first step to make this goal easier to begin.</p>'}
+            <form class="subtask-form goal-detail-add-step" data-goal-id="${escapeHTML(goal.id)}"><input maxlength="120" aria-label="New action step" placeholder="One small next step..." required><select aria-label="Month for action step">${Array.from({ length: 12 }, (_, month) => `<option value="${month}" ${month === (goal.date ? dateFromKey(goal.date).getMonth() : new Date().getMonth()) ? 'selected' : ''}>${new Intl.DateTimeFormat(undefined, { month: 'long' }).format(new Date(2020, month, 1))}</option>`).join('')}</select><button class="button button-outline" type="submit">${iconSvg('plus')} Add step</button></form>
+          </section>
+          <section class="goal-detail-section goal-detail-reflection"><div class="goal-detail-section-heading"><div><p class="eyebrow">PAUSE AND NOTICE</p><h2>Reflection &amp; prayer</h2></div><button class="button button-outline" data-action="reflect" data-id="${escapeHTML(goal.id)}">${goal.reflection ? 'Edit reflection' : 'Add reflection'}</button></div>${goal.reflection ? `<p class="goal-detail-reflection-text">${escapeHTML(goal.reflection)}</p>` : '<p class="goal-detail-empty">Capture what you’re learning along the way.</p>'}</section>
+        </section>
       </div>
-      <div class="goal-detail-meta">
-        <span class="status-pill status-${statusClass(goal.status)}">${escapeHTML(goal.status || 'Not Started')}</span>
-        ${goal.where ? `<span>${escapeHTML(goal.where)}</span>` : ''}
-      </div>
-      ${goal.date ? `<section class="goal-date-card" aria-label="Date to be accomplished">${iconSvg('clock')}<span><small>DATE TO BE ACCOMPLISHED</small><time datetime="${escapeHTML(goal.date)}">${escapeHTML(new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(dateFromKey(goal.date)))}</time></span></section>` : ''}
-      ${goal.what ? `<section class="goal-detail-section"><h2>What I’ll do</h2><p>${escapeHTML(goal.what)}</p></section>` : ''}
-      ${goal.why ? `<section class="goal-detail-section"><h2>Why it matters</h2><p>${escapeHTML(goal.why)}</p></section>` : ''}
-      ${reference || words ? `<section class="goal-detail-scripture"><p class="eyebrow">SCRIPTURE</p>${reference ? `<h2>${escapeHTML(reference)}</h2>` : ''}${words ? `<p>${escapeHTML(words)}</p>` : ''}</section>` : ''}
-      <section class="goal-detail-section goal-detail-steps">
-        <div class="goal-detail-section-heading"><div><p class="eyebrow">SMALL, FAITHFUL ACTIONS</p><h2>Steps</h2></div><span>${steps.filter((step) => step.done).length} of ${steps.length} complete</span></div>
-        ${steps.length ? `<div class="goal-detail-step-list">${steps.map((step, index) => `<label class="goal-detail-step ${step.done ? 'is-done' : ''}"><input class="step-check" type="checkbox" data-id="${escapeHTML(goal.id)}" data-step="${index}" ${step.done ? 'checked' : ''}><span>${escapeHTML(step.text)}</span></label>`).join('')}</div>` : '<p class="goal-detail-empty">Add a first step to make this goal easier to begin.</p>'}
-        <form class="subtask-form goal-detail-add-step" data-goal-id="${escapeHTML(goal.id)}"><input maxlength="120" aria-label="New action step" placeholder="One small next step..." required><select aria-label="Month for action step">${Array.from({ length: 12 }, (_, month) => `<option value="${month}" ${month === (goal.date ? dateFromKey(goal.date).getMonth() : new Date().getMonth()) ? 'selected' : ''}>${new Intl.DateTimeFormat(undefined, { month: 'long' }).format(new Date(2020, month, 1))}</option>`).join('')}</select><button class="button button-outline" type="submit">${iconSvg('plus')} Add step</button></form>
-      </section>
-      <section class="goal-detail-section goal-detail-reflection"><div class="goal-detail-section-heading"><div><p class="eyebrow">PAUSE AND NOTICE</p><h2>Reflection &amp; prayer</h2></div><button class="button button-outline" data-action="reflect" data-id="${escapeHTML(goal.id)}">${goal.reflection ? 'Edit reflection' : 'Add reflection'}</button></div>${goal.reflection ? `<p class="goal-detail-reflection-text">${escapeHTML(goal.reflection)}</p>` : '<p class="goal-detail-empty">Capture what you’re learning along the way.</p>'}</section>
     </div>`;
   page.classList.remove('hidden');
   $('#app-layout').hidden = true;
