@@ -66,6 +66,7 @@ const state = {
   badges: [],
   view: 'dashboard',
   goalDetailId: '',
+  goalDetailPage: 'overview',
   focus: 'month',
   calendarMode: 'month',
   calendarDate: startOfMonth(new Date()),
@@ -427,6 +428,7 @@ function renderGoalDetail() {
   if (!goal) {
     if (goalIdFromLocation()) {
       state.goalDetailId = '';
+      state.goalDetailPage = 'overview';
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     }
     page.classList.add('hidden');
@@ -448,6 +450,7 @@ function renderGoalDetail() {
         ${goal.status !== 'Completed' ? `<button class="button button-primary" data-action="complete" data-id="${escapeHTML(goal.id)}">${iconSvg('check')} Complete</button>` : ''}
         <button class="icon-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="More goal actions">${iconSvg('more')}</button>
         <div class="goal-menu hidden" data-menu="${escapeHTML(goal.id)}"><button data-action="duplicate" data-id="${escapeHTML(goal.id)}">Duplicate</button><button data-action="delete" data-id="${escapeHTML(goal.id)}">Delete</button></div>
+        <button class="button button-outline goal-detail-steps-nav" data-action="show-goal-steps" type="button">Steps ${iconSvg('arrow-right')}</button>
       </div>
     </div>
     <div class="goal-detail-content">
@@ -469,6 +472,7 @@ function renderGoalDetail() {
           ${reference || words ? `<section class="goal-detail-scripture"><p class="eyebrow">SCRIPTURE</p>${reference ? `<h2>${escapeHTML(reference)}</h2>` : ''}${words ? `<p>${escapeHTML(words)}</p>` : ''}</section>` : ''}
         </section>
         <section class="goal-detail-panel goal-detail-plan" aria-label="Steps and reflection">
+          <button class="goal-detail-steps-back" data-action="back-to-goal-overview" type="button">${iconSvg('chevron-left')} Goal overview</button>
           <section class="goal-detail-section goal-detail-steps">
             <div class="goal-detail-section-heading"><div><p class="eyebrow">SMALL, FAITHFUL ACTIONS</p><h2>Steps</h2></div><span>${steps.filter((step) => step.done).length} of ${steps.length} complete</span></div>
             ${steps.length ? `<div class="goal-detail-step-list">${steps.map((step, index) => `<label class="goal-detail-step ${step.done ? 'is-done' : ''}"><input class="step-check" type="checkbox" data-id="${escapeHTML(goal.id)}" data-step="${index}" ${step.done ? 'checked' : ''}><span>${escapeHTML(step.text)}</span></label>`).join('')}</div>` : '<p class="goal-detail-empty">Add a first step to make this goal easier to begin.</p>'}
@@ -479,6 +483,7 @@ function renderGoalDetail() {
       </div>
     </div>`;
   page.classList.remove('hidden');
+  page.dataset.subpage = state.goalDetailPage;
   $('#app-layout').hidden = true;
   document.body.classList.add('goal-detail-open');
 }
@@ -701,6 +706,7 @@ function goalIdFromLocation() {
 function openGoalDetail(id) {
   if (!findGoal(id)) return;
   state.goalDetailId = id;
+  state.goalDetailPage = 'overview';
   window.history.pushState({ goalDetailId: id }, '', `${window.location.pathname}${window.location.search}#goal/${encodeURIComponent(id)}`);
   renderGoalDetail();
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -712,6 +718,7 @@ function closeGoalDetail() {
     return;
   }
   state.goalDetailId = '';
+  state.goalDetailPage = 'overview';
   window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   render();
 }
@@ -791,6 +798,7 @@ async function deleteGoal(id) {
   const saved = await persistGoals();
   if (state.goalDetailId === id) {
     state.goalDetailId = '';
+    state.goalDetailPage = 'overview';
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   }
   render();
@@ -1201,6 +1209,7 @@ async function enterApp(user) {
   state.goals = result.goals;
   state.badges = badgeResult.badges;
   state.goalDetailId = goalIdFromLocation();
+  state.goalDetailPage = 'overview';
   $('#account-email').textContent = user.email;
   $('#auth-view').hidden = true;
   $('#app-layout').hidden = false;
@@ -1366,6 +1375,16 @@ function bindEvents() {
       const { id } = action.dataset;
       if (action.dataset.action === 'open-goal') openGoalDetail(id);
       if (action.dataset.action === 'back-to-goals') closeGoalDetail();
+      if (action.dataset.action === 'show-goal-steps') {
+        state.goalDetailPage = 'steps';
+        renderGoalDetail();
+        $('#goal-detail-page').scrollTop = 0;
+      }
+      if (action.dataset.action === 'back-to-goal-overview') {
+        state.goalDetailPage = 'overview';
+        renderGoalDetail();
+        $('#goal-detail-page').scrollTop = 0;
+      }
       if (action.dataset.action === 'edit') openGoalDialog(findGoal(id));
       if (action.dataset.action === 'duplicate') duplicateGoal(id);
       if (action.dataset.action === 'delete') deleteGoal(id);
@@ -1463,6 +1482,7 @@ function bindEvents() {
   });
   window.addEventListener('popstate', () => {
     state.goalDetailId = goalIdFromLocation();
+    state.goalDetailPage = 'overview';
     render();
   });
 
