@@ -1436,6 +1436,8 @@ function bindEvents() {
       const { id } = action.dataset;
       if (action.dataset.action === 'open-goal') openGoalDetail(id);
       if (action.dataset.action === 'back-to-goals') closeGoalDetail();
+      if (action.dataset.action === 'show-goal-steps') openGoalSteps(id);
+      if (action.dataset.action === 'back-to-goal-overview') backToGoalOverview();
       if (action.dataset.action === 'edit') openGoalDialog(findGoal(id));
       if (action.dataset.action === 'duplicate') duplicateGoal(id);
       if (action.dataset.action === 'delete') deleteGoal(id);
