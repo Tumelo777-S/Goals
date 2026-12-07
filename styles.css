@@ -636,8 +636,9 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 
 .goal-dialog, .reflection-dialog { position: fixed; inset: 0 0 0 auto; width: min(590px, 96vw); height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 20px 0 0 20px; background: var(--surface); color: var(--ink); box-shadow: 0 25px 80px rgba(0, 0, 0, .2); }
 .goal-detail-page { position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain; background: var(--page); color: var(--ink); }
-.goal-detail-header { position: sticky; top: 0; z-index: 2; display: flex; width: 100%; min-height: 72px; align-items: center; justify-content: space-between; gap: 14px; padding: 12px max(24px, calc((100vw - 1080px) / 2)); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(14px); }
+.goal-detail-header { position: sticky; top: 0; z-index: 2; display: flex; width: 100%; min-height: 72px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 12px max(24px, calc((100vw - 1080px) / 2)); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(14px); }
 .goal-detail-header .button { min-height: 37px; padding: 8px 12px; }
+.goal-detail-subtitle { margin: -12px 0 22px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .goal-detail-header .ui-icon { width: 15px; height: 15px; }
 .goal-detail-actions { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .goal-detail-actions .goal-menu { top: 46px; right: 0; }

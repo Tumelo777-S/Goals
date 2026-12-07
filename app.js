@@ -66,6 +66,7 @@ const state = {
   badges: [],
   view: 'dashboard',
   goalDetailId: '',
+  goalDetailPage: 'overview',
   focus: 'month',
   calendarMode: 'month',
   calendarDate: startOfMonth(new Date()),
@@ -427,6 +428,7 @@ function renderGoalDetail() {
   if (!goal) {
     if (goalIdFromLocation()) {
       state.goalDetailId = '';
+      state.goalDetailPage = 'overview';
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     }
     page.classList.add('hidden');
@@ -442,56 +444,62 @@ function renderGoalDetail() {
   const whyPoints = String(goal.why || '').split(/\r?\n/).map((point) =>
     point.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()
   ).filter(Boolean);
+  const overviewMarkup = `
+    <h1 class="goal-detail-title" id="goal-detail-title">${escapeHTML(goal.title)}</h1>
+    <div class="goal-detail-columns">
+      <section class="goal-detail-item goal-detail-when" aria-labelledby="goal-when-heading">
+        <h2 class="goal-detail-card-heading" id="goal-when-heading">When</h2>
+        <div class="goal-detail-card goal-when-card">
+          <div class="goal-detail-progress">
+            <div class="goal-detail-progress-label"><span>Progress</span><strong>${progress}%</strong></div>
+            <div class="progress-track" role="progressbar" aria-label="Goal progress" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress}%"></span></div>
+          </div>
+          <div class="goal-date-details" aria-label="Date to be accomplished">${iconSvg('clock')}<span><small>DATE TO BE ACCOMPLISHED</small>${goal.date ? `<time datetime="${escapeHTML(goal.date)}">${escapeHTML(new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(dateFromKey(goal.date)))}</time>` : '<strong>No target date set</strong>'}</span></div>
+          <span class="status-pill status-${statusClass(goal.status)}">${escapeHTML(goal.status || 'Not Started')}</span>
+        </div>
+      </section>
+      <section class="goal-detail-item" aria-labelledby="goal-why-heading">
+        <h2 class="goal-detail-card-heading" id="goal-why-heading">Why?</h2>
+        <div class="goal-detail-card">${whyPoints.length ? `<ul class="goal-detail-why-list">${whyPoints.map((point) => `<li>${escapeHTML(point)}</li>`).join('')}</ul>` : '<p class="goal-detail-empty">Add a reason for this goal.</p>'}</div>
+      </section>
+      <section class="goal-detail-item" aria-labelledby="goal-where-heading">
+        <h2 class="goal-detail-card-heading" id="goal-where-heading">Where?</h2>
+        <div class="goal-detail-card"><p class="goal-detail-where">${escapeHTML(goal.where || 'Not specified')}</p></div>
+      </section>
+      <section class="goal-detail-item" aria-labelledby="goal-scripture-heading">
+        <h2 class="goal-detail-card-heading" id="goal-scripture-heading">Scripture</h2>
+        <div class="goal-detail-card goal-detail-scripture">${reference ? `<h3>${escapeHTML(reference)}</h3>` : ''}${words ? `<p>${escapeHTML(words)}</p>` : '<p class="goal-detail-empty">No scripture added.</p>'}</div>
+      </section>
+    </div>`;
+  const stepsReflectionMarkup = `
+    <h1 class="goal-detail-title" id="goal-detail-title">Steps and Reflection</h1>
+    <p class="goal-detail-subtitle">${escapeHTML(goal.title)}</p>
+    <div class="goal-detail-columns goal-steps-reflection-grid">
+      <section class="goal-detail-item goal-detail-steps" aria-labelledby="goal-steps-heading">
+        <h2 class="goal-detail-card-heading" id="goal-steps-heading">Steps</h2>
+        <div class="goal-detail-card">
+          <div class="goal-detail-section-heading"><span>${steps.filter((step) => step.done).length} of ${steps.length} complete</span></div>
+          ${steps.length ? `<div class="goal-detail-step-list">${steps.map((step, index) => `<label class="goal-detail-step ${step.done ? 'is-done' : ''}"><input class="step-check" type="checkbox" data-id="${escapeHTML(goal.id)}" data-step="${index}" ${step.done ? 'checked' : ''}><span>${escapeHTML(step.text)}</span></label>`).join('')}</div>` : '<p class="goal-detail-empty">Add a first step to make this goal easier to begin.</p>'}
+          <form class="subtask-form goal-detail-add-step" data-goal-id="${escapeHTML(goal.id)}"><input maxlength="120" aria-label="New action step" placeholder="One small next step..." required><select aria-label="Month for action step">${Array.from({ length: 12 }, (_, month) => `<option value="${month}" ${month === (goal.date ? dateFromKey(goal.date).getMonth() : new Date().getMonth()) ? 'selected' : ''}>${new Intl.DateTimeFormat(undefined, { month: 'long' }).format(new Date(2020, month, 1))}</option>`).join('')}</select><button class="button button-outline" type="submit">${iconSvg('plus')} Add step</button></form>
+        </div>
+      </section>
+      <section class="goal-detail-item goal-detail-reflection" aria-labelledby="goal-reflection-heading">
+        <div class="goal-detail-card-heading-row"><h2 class="goal-detail-card-heading" id="goal-reflection-heading">Reflection &amp; prayer</h2><button class="button button-outline" data-action="reflect" data-id="${escapeHTML(goal.id)}">${goal.reflection ? 'Edit reflection' : 'Add reflection'}</button></div>
+        <div class="goal-detail-card">${goal.reflection ? `<p class="goal-detail-reflection-text">${escapeHTML(goal.reflection)}</p>` : '<p class="goal-detail-empty">Capture what you’re learning along the way.</p>'}</div>
+      </section>
+    </div>`;
   page.innerHTML = `
     <div class="goal-detail-header">
-      <button class="button button-quiet" data-action="back-to-goals">${iconSvg('chevron-left')} Back</button>
+      <button class="button button-quiet" data-action="${state.goalDetailPage === 'steps' ? 'back-to-goal-overview' : 'back-to-goals'}">${iconSvg('chevron-left')} ${state.goalDetailPage === 'steps' ? 'Goal overview' : 'Back'}</button>
       <div class="goal-detail-actions">
-        <button class="button button-outline" data-action="reflect" data-id="${escapeHTML(goal.id)}">${iconSvg('pencil')} Reflect</button>
+        ${state.goalDetailPage === 'overview' ? `<button class="button button-outline goal-steps-nav-button" data-action="show-goal-steps" data-id="${escapeHTML(goal.id)}">Steps and Reflection ${iconSvg('arrow-right')}</button>` : ''}
         <button class="button button-outline" data-action="edit" data-id="${escapeHTML(goal.id)}">Edit goal</button>
         ${goal.status !== 'Completed' ? `<button class="button button-primary" data-action="complete" data-id="${escapeHTML(goal.id)}">${iconSvg('check')} Complete</button>` : ''}
         <button class="icon-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="More goal actions">${iconSvg('more')}</button>
         <div class="goal-menu hidden" data-menu="${escapeHTML(goal.id)}"><button data-action="duplicate" data-id="${escapeHTML(goal.id)}">Duplicate</button><button data-action="delete" data-id="${escapeHTML(goal.id)}">Delete</button></div>
       </div>
     </div>
-    <div class="goal-detail-content">
-      <h1 class="goal-detail-title" id="goal-detail-title">${escapeHTML(goal.title)}</h1>
-      <div class="goal-detail-columns">
-        <section class="goal-detail-item goal-detail-when" aria-labelledby="goal-when-heading">
-          <h2 class="goal-detail-card-heading" id="goal-when-heading">When</h2>
-          <div class="goal-detail-card goal-when-card">
-            <div class="goal-detail-progress">
-              <div class="goal-detail-progress-label"><span>Progress</span><strong>${progress}%</strong></div>
-              <div class="progress-track" role="progressbar" aria-label="Goal progress" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress}%"></span></div>
-            </div>
-            <div class="goal-date-details" aria-label="Date to be accomplished">${iconSvg('clock')}<span><small>DATE TO BE ACCOMPLISHED</small>${goal.date ? `<time datetime="${escapeHTML(goal.date)}">${escapeHTML(new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(dateFromKey(goal.date)))}</time>` : '<strong>No target date set</strong>'}</span></div>
-            <span class="status-pill status-${statusClass(goal.status)}">${escapeHTML(goal.status || 'Not Started')}</span>
-          </div>
-        </section>
-        <section class="goal-detail-item" aria-labelledby="goal-why-heading">
-          <h2 class="goal-detail-card-heading" id="goal-why-heading">Why?</h2>
-          <div class="goal-detail-card">${whyPoints.length ? `<ul class="goal-detail-why-list">${whyPoints.map((point) => `<li>${escapeHTML(point)}</li>`).join('')}</ul>` : '<p class="goal-detail-empty">Add a reason for this goal.</p>'}</div>
-        </section>
-        <section class="goal-detail-item" aria-labelledby="goal-where-heading">
-          <h2 class="goal-detail-card-heading" id="goal-where-heading">Where?</h2>
-          <div class="goal-detail-card"><p class="goal-detail-where">${escapeHTML(goal.where || 'Not specified')}</p></div>
-        </section>
-        <section class="goal-detail-item" aria-labelledby="goal-scripture-heading">
-          <h2 class="goal-detail-card-heading" id="goal-scripture-heading">Scripture</h2>
-          <div class="goal-detail-card goal-detail-scripture">${reference ? `<h3>${escapeHTML(reference)}</h3>` : ''}${words ? `<p>${escapeHTML(words)}</p>` : '<p class="goal-detail-empty">No scripture added.</p>'}</div>
-        </section>
-        <section class="goal-detail-item goal-detail-steps" aria-labelledby="goal-steps-heading">
-          <h2 class="goal-detail-card-heading" id="goal-steps-heading">Steps</h2>
-          <div class="goal-detail-card">
-            <div class="goal-detail-section-heading"><span>${steps.filter((step) => step.done).length} of ${steps.length} complete</span></div>
-            ${steps.length ? `<div class="goal-detail-step-list">${steps.map((step, index) => `<label class="goal-detail-step ${step.done ? 'is-done' : ''}"><input class="step-check" type="checkbox" data-id="${escapeHTML(goal.id)}" data-step="${index}" ${step.done ? 'checked' : ''}><span>${escapeHTML(step.text)}</span></label>`).join('')}</div>` : '<p class="goal-detail-empty">Add a first step to make this goal easier to begin.</p>'}
-            <form class="subtask-form goal-detail-add-step" data-goal-id="${escapeHTML(goal.id)}"><input maxlength="120" aria-label="New action step" placeholder="One small next step..." required><select aria-label="Month for action step">${Array.from({ length: 12 }, (_, month) => `<option value="${month}" ${month === (goal.date ? dateFromKey(goal.date).getMonth() : new Date().getMonth()) ? 'selected' : ''}>${new Intl.DateTimeFormat(undefined, { month: 'long' }).format(new Date(2020, month, 1))}</option>`).join('')}</select><button class="button button-outline" type="submit">${iconSvg('plus')} Add step</button></form>
-          </div>
-        </section>
-        <section class="goal-detail-item goal-detail-reflection" aria-labelledby="goal-reflection-heading">
-          <div class="goal-detail-card-heading-row"><h2 class="goal-detail-card-heading" id="goal-reflection-heading">Reflection &amp; prayer</h2><button class="button button-outline" data-action="reflect" data-id="${escapeHTML(goal.id)}">${goal.reflection ? 'Edit reflection' : 'Add reflection'}</button></div>
-          <div class="goal-detail-card">${goal.reflection ? `<p class="goal-detail-reflection-text">${escapeHTML(goal.reflection)}</p>` : '<p class="goal-detail-empty">Capture what you’re learning along the way.</p>'}</div>
-        </section>
-      </div>
+    <div class="goal-detail-content">${state.goalDetailPage === 'steps' ? stepsReflectionMarkup : overviewMarkup}
     </div>`;
   page.classList.remove('hidden');
   $('#app-layout').hidden = true;
@@ -699,24 +707,62 @@ function openGoalDialog(goal = null) {
   $('#goal-title').focus();
 }
 
+function goalIdFromLocation() {
+  return goalRouteFromLocation().id;
+}
+
+function goalDetailPageFromLocation() {
+  return goalRouteFromLocation().page;
+}
+
+function goalLocation(id, page = 'overview') {
+  return `${window.location.pathname}${window.location.search}#goal/${encodeURIComponent(id)}${page === 'steps' ? '/steps' : ''}`;
+}
+
 function findGoal(id) {
   return state.goals.find((goal) => goal.id === id);
 }
 
-function goalIdFromLocation() {
-  const match = window.location.hash.match(/^#goal\/(.+)$/);
-  if (!match) return '';
+function goalRouteFromLocation() {
+  const match = window.location.hash.match(/^#goal\/([^/]+)(?:\/(steps))?$/);
+  if (!match) return { id: '', page: 'overview' };
   try {
-    return decodeURIComponent(match[1]);
+    return { id: decodeURIComponent(match[1]), page: match[2] || 'overview' };
+function openGoalSteps(id) {
+  if (!findGoal(id)) return;
+  state.goalDetailId = id;
+  state.goalDetailPage = 'steps';
+  window.history.pushState({ goalDetailId: id, goalDetailPage: 'steps' }, '', goalLocation(id, 'steps'));
+  renderGoalDetail();
+  $('#goal-detail-page').scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function backToGoalOverview() {
+  if (state.goalDetailId &&
+      window.history.state?.goalDetailId === state.goalDetailId &&
+      window.history.state?.goalDetailPage === 'steps' &&
+      goalDetailPageFromLocation() === 'steps') {
+    window.history.back();
+    return;
+  }
+  if (!state.goalDetailId) return;
+  state.goalDetailPage = 'overview';
+  window.history.replaceState({ goalDetailId: state.goalDetailId, goalDetailPage: 'overview' }, '', goalLocation(state.goalDetailId));
+  renderGoalDetail();
+  $('#goal-detail-page').scrollTo({ top: 0, behavior: 'instant' });
+}
+
   } catch {
-    return '';
+    return { id: '', page: 'overview' };
   }
 }
 
 function openGoalDetail(id) {
+  state.goalDetailPage = 'overview';
   if (!findGoal(id)) return;
   state.goalDetailId = id;
-  window.history.pushState({ goalDetailId: id }, '', `${window.location.pathname}${window.location.search}#goal/${encodeURIComponent(id)}`);
+  state.goalDetailPage = 'overview';
+  window.history.pushState({ goalDetailId: id, goalDetailPage: 'overview' }, '', goalLocation(id));
   renderGoalDetail();
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -792,6 +838,7 @@ async function updateStep(id, index, done) {
 
 async function duplicateGoal(id) {
   const goal = findGoal(id);
+    state.goalDetailPage = 'overview';
   if (!goal) return;
   state.goals.push({ ...goal, id: createId(), title: `${goal.title} (copy)`, steps: (goal.steps || []).map((step) => ({ ...step })), status: 'Not Started', progress: 0, reflection: '' });
   const saved = await persistGoals();
@@ -1215,7 +1262,9 @@ async function enterApp(user) {
   if (!Array.isArray(badgeResult.badges)) throw new Error('Your badge progress could not be loaded.');
   state.goals = result.goals;
   state.badges = badgeResult.badges;
-  state.goalDetailId = goalIdFromLocation();
+  const goalRoute = goalRouteFromLocation();
+  state.goalDetailId = goalRoute.id;
+  state.goalDetailPage = goalRoute.page;
   $('#account-email').textContent = user.email;
   $('#auth-view').hidden = true;
   $('#app-layout').hidden = false;
@@ -1367,6 +1416,8 @@ function bindEvents() {
   ['#filter-timeframe', '#filter-status', '#filter-where'].forEach((selector) => $(selector).addEventListener('change', renderAllGoals));
 
   document.addEventListener('click', (event) => {
+      if (action.dataset.action === 'show-goal-steps') openGoalSteps(id);
+      if (action.dataset.action === 'back-to-goal-overview') backToGoalOverview();
     if (event.target instanceof Element &&
         !event.target.closest('#sidebar, #mobile-menu') &&
         $('#sidebar').classList.contains('sidebar-open')) {
@@ -1477,7 +1528,9 @@ function bindEvents() {
     renderCalendar();
   });
   window.addEventListener('popstate', () => {
-    state.goalDetailId = goalIdFromLocation();
+    const goalRoute = goalRouteFromLocation();
+    state.goalDetailId = goalRoute.id;
+    state.goalDetailPage = goalRoute.page;
     render();
   });
 
