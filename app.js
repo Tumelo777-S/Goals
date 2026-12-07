@@ -459,9 +459,9 @@ function renderGoalDetail() {
       </div>
       <div class="goal-detail-meta">
         <span class="status-pill status-${statusClass(goal.status)}">${escapeHTML(goal.status || 'Not Started')}</span>
-        ${goal.date ? `<span>${iconSvg('clock')} ${escapeHTML(new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(dateFromKey(goal.date)))}</span>` : ''}
         ${goal.where ? `<span>${escapeHTML(goal.where)}</span>` : ''}
       </div>
+      ${goal.date ? `<section class="goal-date-card" aria-label="Date to be accomplished">${iconSvg('clock')}<span><small>DATE TO BE ACCOMPLISHED</small><time datetime="${escapeHTML(goal.date)}">${escapeHTML(new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(dateFromKey(goal.date)))}</time></span></section>` : ''}
       ${goal.what ? `<section class="goal-detail-section"><h2>What I’ll do</h2><p>${escapeHTML(goal.what)}</p></section>` : ''}
       ${goal.why ? `<section class="goal-detail-section"><h2>Why it matters</h2><p>${escapeHTML(goal.why)}</p></section>` : ''}
       ${reference || words ? `<section class="goal-detail-scripture"><p class="eyebrow">SCRIPTURE</p>${reference ? `<h2>${escapeHTML(reference)}</h2>` : ''}${words ? `<p>${escapeHTML(words)}</p>` : ''}</section>` : ''}
@@ -508,11 +508,11 @@ function renderDashboard() {
 function renderFilters() {
   const select = $('#filter-where');
   const current = select.value;
-  const areas = [...new Set(state.goals.map((goal) => String(goal.where || '').trim()).filter(Boolean))].sort();
-  select.innerHTML = '<option value="all">All areas</option>' + areas.map((area) =>
-    `<option value="${escapeHTML(area)}">${escapeHTML(area)}</option>`
+  const categories = [...new Set(state.goals.map((goal) => String(goal.where || '').trim()).filter(Boolean))].sort();
+  select.innerHTML = '<option value="all">All categories</option>' + categories.map((category) =>
+    `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`
   ).join('');
-  select.value = areas.includes(current) ? current : 'all';
+  select.value = categories.includes(current) ? current : 'all';
 }
 
 function renderAllGoals() {
@@ -528,9 +528,23 @@ function renderAllGoals() {
       (status === 'all' || goal.status === status) &&
       (where === 'all' || goal.where === where);
   }));
-  $('#list-summary').textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}${query || timeframe !== 'all' || status !== 'all' || where !== 'all' ? ' match your filters' : ' in your blueprint'}`;
-  $('#all-goals').innerHTML = goals.length
-    ? goals.map(renderGoalCard).join('')
+  const categories = new Map();
+  goals.forEach((goal) => {
+    const category = String(goal.where || '').trim() || 'Uncategorized';
+    if (!categories.has(category)) categories.set(category, []);
+    categories.get(category).push(goal);
+  });
+  const filtered = query || timeframe !== 'all' || status !== 'all' || where !== 'all';
+  $('#list-summary').textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'} in ${categories.size} ${categories.size === 1 ? 'category' : 'categories'}${filtered ? ' matching your filters' : ' in your blueprint'}`;
+  $('#all-goals').innerHTML = categories.size
+    ? [...categories.entries()]
+      .sort(([a], [b]) => a === 'Uncategorized' ? 1 : b === 'Uncategorized' ? -1 : a.localeCompare(b))
+      .map(([category, categoryGoals], index) => `
+        <section class="goal-category-section" aria-labelledby="goal-category-${index}">
+          <div class="goal-category-heading"><h2 id="goal-category-${index}">${escapeHTML(category)}</h2><span>${categoryGoals.length} ${categoryGoals.length === 1 ? 'goal' : 'goals'}</span></div>
+          <div class="goal-grid">${categoryGoals.map(renderGoalCard).join('')}</div>
+        </section>`)
+      .join('')
     : `<div class="empty-state"><span>${iconSvg('search')}</span><h3>Nothing found in this space.</h3><p>Try another search or filter.</p></div>`;
 }
 
