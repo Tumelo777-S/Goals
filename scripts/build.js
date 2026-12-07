@@ -12,6 +12,8 @@ if (apiBaseUrl && !/^https?:\/\/[^/]+$/i.test(apiBaseUrl)) {
 
 fs.mkdirSync(dist, { recursive: true });
 for (const file of files) fs.copyFileSync(path.join(root, file), path.join(dist, file));
+fs.copyFileSync(path.join(root, 'node_modules', 'jspdf', 'dist', 'jspdf.umd.min.js'), path.join(dist, 'jspdf.umd.min.js'));
+fs.copyFileSync(path.join(root, 'node_modules', 'jszip', 'dist', 'jszip.min.js'), path.join(dist, 'jszip.min.js'));
 fs.writeFileSync(
   path.join(dist, 'config.js'),
   `window.ROOTED_API_BASE = ${JSON.stringify(apiBaseUrl)};\n`

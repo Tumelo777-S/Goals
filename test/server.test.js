@@ -160,3 +160,75 @@ test('accounts only read and update their own goals', async () => {
   assert.equal(retainedFirstBloom.rawActionCount, 50);
   assert.equal(retainedFirstBloom.currentHighestTier, 3);
 });
+
+test('goal vision media is private, persists with its goal, and is removed when unlinked', async () => {
+  const owner = request.agent(server);
+  const otherUser = request.agent(server);
+  const signup = await owner
+    .post('/api/auth/register')
+    .set('Origin', origin)
+    .send({ email: 'vision-owner@example.com', password: 'P@sswordLong!789' });
+  assert.equal(signup.status, 201);
+
+  const goal = {
+    id: 'vision-goal',
+    title: 'Picture the next step',
+    timeframe: 'month',
+    quarter: '',
+    date: '2026-12-20',
+    frequency: 'once',
+    why: '',
+    where: 'Home',
+    scripture: '',
+    scriptureBook: '',
+    scriptureChapter: '',
+    scriptureVerse: '',
+    scriptureText: '',
+    status: 'Not Started',
+    progress: 0,
+    steps: [],
+    reflection: ''
+  };
+  const file = Buffer.from([0, 1, 2, 127, 128, 255]);
+  const upload = await owner
+    .post(`/api/goals/${goal.id}/media`)
+    .set('Origin', origin)
+    .set('Content-Type', 'image/webp')
+    .query({ name: 'vision.webp' })
+    .send(file);
+  assert.equal(upload.status, 201);
+  assert.equal(upload.body.name, 'vision.webp');
+  assert.equal(upload.body.type, 'image/webp');
+
+  const notLinked = await owner.get(`/api/goals/${goal.id}/media/${upload.body.id}`);
+  assert.equal(notLinked.status, 404);
+
+  goal.vision = [{ id: upload.body.id, name: upload.body.name, type: upload.body.type }];
+  const save = await owner
+    .put('/api/goals')
+    .set('Origin', origin)
+    .send({ goals: [goal] });
+  assert.equal(save.status, 200);
+
+  const download = await owner.get(`/api/goals/${goal.id}/media/${upload.body.id}`);
+  assert.equal(download.status, 200);
+  assert.deepEqual(download.body, file);
+  assert.equal(download.headers['x-content-type-options'], 'nosniff');
+  assert.equal(download.headers['cache-control'], 'private, no-store');
+
+  const otherSignup = await otherUser
+    .post('/api/auth/register')
+    .set('Origin', origin)
+    .send({ email: 'vision-other@example.com', password: 'P@sswordLong!987' });
+  assert.equal(otherSignup.status, 201);
+  const privateMedia = await otherUser.get(`/api/goals/${goal.id}/media/${upload.body.id}`);
+  assert.equal(privateMedia.status, 404);
+
+  const unlink = await owner
+    .put('/api/goals')
+    .set('Origin', origin)
+    .send({ goals: [{ ...goal, vision: [] }] });
+  assert.equal(unlink.status, 200);
+  const removed = await owner.get(`/api/goals/${goal.id}/media/${upload.body.id}`);
+  assert.equal(removed.status, 404);
+});

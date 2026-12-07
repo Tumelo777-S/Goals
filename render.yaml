@@ -2,7 +2,7 @@ services:
   - type: web
     name: rooted-goal-blueprint
     runtime: static
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --omit=dev && npm run build
     staticPublishPath: ./dist
     envVars:
       - key: API_BASE_URL
@@ -11,7 +11,7 @@ services:
     name: rooted-goal-blueprint-api
     runtime: node
     plan: free
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --omit=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:

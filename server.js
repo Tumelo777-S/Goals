@@ -14,6 +14,14 @@ const { z } = require('zod');
 
 const SESSION_COOKIE = 'rooted.sid';
 const DIST_DIR = path.join(__dirname, 'dist');
+const imageMediaTypes = ['image/avif', 'image/apng', 'image/bmp', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'];
+const mediaTypes = [...imageMediaTypes, 'video/mp4'];
+const maxGoalMediaItems = 20;
+const maxStagedGoalMediaItems = maxGoalMediaItems * 2;
+const maxAccountMediaItems = 500;
+const maxAccountMediaBytes = 512 * 1024 * 1024;
+const maxImageMediaBytes = 10 * 1024 * 1024;
+const maxVideoMediaBytes = 50 * 1024 * 1024;
 const statuses = ['Not Started', 'In Progress', 'Completed', 'Paused'];
 const frequencies = ['once', 'daily', 'weekly', 'monthly'];
 const badgeDefinitions = [
@@ -55,6 +63,12 @@ const stepSchema = z.object({
   done: z.boolean().default(false)
 }).strict();
 
+const visionMediaSchema = z.object({
+  id: z.string().min(1).max(128),
+  name: z.string().min(1).max(255),
+  type: z.enum(mediaTypes)
+}).strict();
+
 const goalSchema = z.object({
   id: z.string().min(1).max(128),
   title: z.string().trim().min(1).max(100),
@@ -73,7 +87,8 @@ const goalSchema = z.object({
   status: z.enum(statuses),
   progress: z.number().int().min(0).max(100).default(0),
   steps: z.array(stepSchema).max(200).default([]),
-  reflection: z.string().max(8000).default('')
+  reflection: z.string().max(8000).default(''),
+  vision: z.array(visionMediaSchema).max(maxGoalMediaItems).default([])
 }).strict();
 
 const goalsSchema = z.object({
@@ -113,6 +128,19 @@ async function initializeDatabase(pool) {
       goal_data JSONB NOT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY (user_id, goal_id)
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS rooted_goal_media (
+      user_id UUID NOT NULL REFERENCES rooted_users(id) ON DELETE CASCADE,
+      goal_id TEXT NOT NULL,
+      media_id UUID NOT NULL,
+      file_name TEXT NOT NULL,
+      content_type TEXT NOT NULL,
+      file_size INTEGER NOT NULL,
+      file_data TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (user_id, media_id)
     )
   `);
   await pool.query(`
@@ -228,7 +256,8 @@ function createApp(pool, options = {}) {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", 'data:'],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        mediaSrc: ["'self'", 'data:', 'blob:'],
         fontSrc: ["'self'"],
         connectSrc: ["'self'", ...allowedOrigins],
         formAction: ["'self'"],
@@ -242,7 +271,7 @@ function createApp(pool, options = {}) {
       callback(null, Boolean(origin && allowedOrigins.has(origin)));
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type']
   }));
   app.use(express.json({ limit: '2mb' }));
@@ -302,6 +331,87 @@ function createApp(pool, options = {}) {
       });
     });
   }
+
+  app.post('/api/goals/:goalId/media', verifyOrigin, requireUser, express.raw({ type: '*/*', limit: '50mb' }), asyncRoute(async (req, res) => {
+    const contentType = String(req.get('content-type') || '').split(';', 1)[0].trim().toLowerCase();
+    const fileData = req.body;
+    if (!mediaTypes.includes(contentType)) {
+      return res.status(415).json({ error: 'Choose a supported image or an MP4 video.' });
+    }
+    if (!Buffer.isBuffer(fileData) || fileData.length === 0) {
+      return res.status(400).json({ error: 'The selected media file is empty.' });
+    }
+    const maxFileSize = contentType === 'video/mp4' ? maxVideoMediaBytes : maxImageMediaBytes;
+    if (fileData.length > maxFileSize) {
+      const maxSizeInMb = Math.floor(maxFileSize / (1024 * 1024));
+      return res.status(413).json({ error: `Keep each ${contentType === 'video/mp4' ? 'video' : 'image'} under ${maxSizeInMb} MB.` });
+    }
+    const requestedName = typeof req.query.name === 'string' ? req.query.name : '';
+    const fileName = path.basename(requestedName.replace(/\\/g, '/'))
+      .replace(/[\u0000-\u001f\u007f]/g, '')
+      .trim()
+      .slice(0, 255);
+    if (!fileName) return res.status(400).json({ error: 'The media file needs a valid name.' });
+
+    const totals = await pool.query(
+      'SELECT COUNT(*) AS item_count, COALESCE(SUM(file_size), 0) AS total_bytes FROM rooted_goal_media WHERE user_id = $1',
+      [req.session.userId]
+    );
+    if (Number(totals.rows[0].item_count) >= maxAccountMediaItems ||
+        Number(totals.rows[0].total_bytes) + fileData.length > maxAccountMediaBytes) {
+      return res.status(413).json({ error: 'Your account has reached its media storage limit. Remove unused media before uploading more.' });
+    }
+    const goalMedia = await pool.query(
+      'SELECT COUNT(*) AS item_count FROM rooted_goal_media WHERE user_id = $1 AND goal_id = $2',
+      [req.session.userId, req.params.goalId]
+    );
+    if (Number(goalMedia.rows[0].item_count) >= maxStagedGoalMediaItems) {
+      return res.status(413).json({ error: 'Save the goal before uploading more vision files.' });
+    }
+
+    const mediaId = randomUUID();
+    await pool.query(
+      'INSERT INTO rooted_goal_media (user_id, goal_id, media_id, file_name, content_type, file_size, file_data) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+      [req.session.userId, req.params.goalId, mediaId, fileName, contentType, fileData.length, fileData.toString('base64')]
+    );
+    res.status(201).json({ id: mediaId, name: fileName, type: contentType });
+  }));
+
+  app.get('/api/goals/:goalId/media/:mediaId', requireUser, asyncRoute(async (req, res) => {
+    const goal = await pool.query(
+      'SELECT goal_data FROM rooted_goals WHERE user_id = $1 AND goal_id = $2',
+      [req.session.userId, req.params.goalId]
+    );
+    const mediaReference = goal.rows[0]?.goal_data.vision?.find((item) => item.id === req.params.mediaId);
+    if (!mediaReference) return res.status(404).json({ error: 'That goal media was not found.' });
+
+    const media = await pool.query(
+      'SELECT content_type, file_data FROM rooted_goal_media WHERE user_id = $1 AND media_id = $2',
+      [req.session.userId, req.params.mediaId]
+    );
+    if (!media.rows[0]) return res.status(404).json({ error: 'That goal media was not found.' });
+    res.set('X-Content-Type-Options', 'nosniff')
+      .set('Cross-Origin-Resource-Policy', 'cross-origin')
+      .set('Cache-Control', 'private, no-store')
+      .type(media.rows[0].content_type)
+      .send(Buffer.from(media.rows[0].file_data, 'base64'));
+  }));
+
+  app.delete('/api/goals/:goalId/media/:mediaId', verifyOrigin, requireUser, asyncRoute(async (req, res) => {
+    const goals = await pool.query(
+      'SELECT goal_data FROM rooted_goals WHERE user_id = $1',
+      [req.session.userId]
+    );
+    const referenced = goals.rows.some((row) =>
+      row.goal_data.vision?.some((item) => item.id === req.params.mediaId)
+    );
+    if (referenced) return res.status(409).json({ error: 'Save the goal without this media before deleting its file.' });
+    await pool.query(
+      'DELETE FROM rooted_goal_media WHERE user_id = $1 AND media_id = $2',
+      [req.session.userId, req.params.mediaId]
+    );
+    res.status(204).end();
+  }));
 
   app.get('/api/health', asyncRoute(async (_req, res) => {
     await pool.query('SELECT 1');
@@ -429,6 +539,19 @@ function createApp(pool, options = {}) {
       await client.query('BEGIN');
       await client.query('DELETE FROM rooted_goals WHERE user_id = $1', [req.session.userId]);
       await insertGoals(client, req.session.userId, parsed.data.goals);
+      const referencedMediaIds = new Set(parsed.data.goals.flatMap((goal) => goal.vision.map((item) => item.id)));
+      const storedMedia = await client.query(
+        'SELECT media_id FROM rooted_goal_media WHERE user_id = $1',
+        [req.session.userId]
+      );
+      for (const media of storedMedia.rows) {
+        if (!referencedMediaIds.has(media.media_id)) {
+          await client.query(
+            'DELETE FROM rooted_goal_media WHERE user_id = $1 AND media_id = $2',
+            [req.session.userId, media.media_id]
+          );
+        }
+      }
       const badges = await syncBadgeProgress(
         client,
         req.session.userId,
@@ -455,6 +578,9 @@ function createApp(pool, options = {}) {
   app.use((error, _req, res, next) => {
     console.error('Request failed:', error);
     if (res.headersSent) return next(error);
+    if (error.type === 'entity.too.large') {
+      return res.status(413).json({ error: 'The upload is larger than the server allows.' });
+    }
     res.status(500).json({ error: 'The request could not be completed. Please try again.' });
   });
 

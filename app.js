@@ -56,9 +56,22 @@ const configuredApiOrigin = window.ROOTED_API_BASE
     ? 'https://rooted-goal-blueprint-api.onrender.com'
     : '');
 const API_BASE_URL = String(configuredApiOrigin).replace(/\/$/, '');
+const isDesktopApp = window.rootedDesktop?.enabled === true;
 const validTimeframes = ['month', 'year'];
 const validStatuses = ['Not Started', 'In Progress', 'Completed', 'Paused'];
 const validFrequencies = ['once', 'daily', 'weekly', 'monthly'];
+const visionMediaTypeByExtension = {
+  avif: 'image/avif',
+  apng: 'image/apng',
+  bmp: 'image/bmp',
+  gif: 'image/gif',
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  mp4: 'video/mp4'
+};
+const maxVisionItems = 20;
 let authMode = 'login';
 let goalSaveQueue = Promise.resolve();
 const state = {
@@ -72,7 +85,8 @@ const state = {
   calendarDate: startOfMonth(new Date()),
   selectedDate: dateKey(new Date()),
   scriptureOffset: Math.floor(Math.random() * 100),
-  personalization: { ...defaultPersonalization }
+  personalization: { ...defaultPersonalization },
+  goalVisionDraft: []
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -121,6 +135,7 @@ function readLegacyGoals() {
 }
 
 async function apiRequest(url, options = {}) {
+  if (isDesktopApp) return window.rootedDesktop.request(url, options);
   const headers = { Accept: 'application/json', ...options.headers };
   if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
   const response = await fetch(`${API_BASE_URL}${url}`, { credentials: 'include', ...options, headers });
@@ -136,6 +151,50 @@ async function apiRequest(url, options = {}) {
     throw error;
   }
   return result;
+}
+
+function visionFileType(file) {
+  const allowedTypes = new Set(Object.values(visionMediaTypeByExtension));
+  if (allowedTypes.has(file.type.toLowerCase())) return file.type.toLowerCase();
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  return visionMediaTypeByExtension[extension] || '';
+}
+
+function readVisionFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => resolve(reader.result));
+    reader.addEventListener('error', () => reject(new Error(`Could not read ${file.name}.`)));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadVisionMedia(goalId, file) {
+  const type = visionFileType(file);
+  if (!type) throw new Error(`${file.name} is not a supported image or MP4 video.`);
+  if (isDesktopApp) {
+    if (file.size > 10 * 1024 * 1024) throw new Error('Offline media files must be 10 MB or smaller.');
+    return { id: createId(), name: file.name.slice(0, 255), type, dataUrl: await readVisionFile(file) };
+  }
+  const url = `/api/goals/${encodeURIComponent(goalId)}/media?name=${encodeURIComponent(file.name)}`;
+  const media = await apiRequest(url, {
+    method: 'POST',
+    headers: { 'Content-Type': type },
+    body: file
+  });
+  return media;
+}
+
+async function removeUnlinkedVisionMedia(goalId, media) {
+  if (isDesktopApp || !media.length) return;
+  for (const item of media) {
+    try {
+      await apiRequest(`/api/goals/${encodeURIComponent(goalId)}/media/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+    } catch (error) {
+      console.error(`Could not clean up uploaded media ${item.id}:`, error);
+      showToast(`Could not remove the unused media file ${item.name}.`);
+    }
+  }
 }
 
 function persistGoals() {
@@ -155,7 +214,7 @@ function persistGoals() {
       render();
       showAuthScreen('Your session expired. Sign in again; the last change was not saved.');
     } else {
-      showToast('Could not save your goals. Check your connection and try again.');
+      showToast(isDesktopApp ? 'Could not save your goals on this PC.' : 'Could not save your goals. Check your connection and try again.');
     }
     return false;
   });
@@ -407,7 +466,6 @@ function renderGoalCard(goal) {
   return `<article class="goal-card" data-goal-card-id="${escapeHTML(goal.id)}">
     <div class="goal-card-top"><div class="goal-card-tags">${goal.where ? `<span class="where-tag">${escapeHTML(goal.where)}</span>` : ''}<span class="goal-tag ${goal.timeframe === 'year' ? 'tag-year' : 'tag-month'}">${goal.timeframe === 'year' ? 'YEARLY' : 'THIS MONTH'}${goal.quarter ? ` · ${escapeHTML(goal.quarter)}` : ''}</span></div><div class="goal-card-tools"><span class="goal-date">${goal.date ? `${iconSvg('clock')}${escapeHTML(new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dateFromKey(goal.date)))}` : 'No date'}</span><span class="progress-ring" style="--progress:${progress * 3.6}deg" role="img" aria-label="${progress}% complete"><span>${progress}</span></span><button class="more-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="Goal actions">${iconSvg('more')}</button></div></div>
     <button class="goal-title-button" data-action="open-goal" data-id="${escapeHTML(goal.id)}"><h3>${escapeHTML(goal.title)}</h3></button>
-    ${goal.what ? `<p class="goal-what">${escapeHTML(goal.what)}</p>` : ''}
     ${goal.why ? `<p class="goal-why">${escapeHTML(goal.why)}</p>` : ''}
     <div class="progress-track" role="progressbar" aria-label="Goal progress" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress}%"></span></div>
     ${steps.length ? stepMarkup : ''}
@@ -441,6 +499,16 @@ function renderGoalDetail() {
   const reference = scriptureReference(goal);
   const words = scriptureWords(goal);
   const steps = Array.isArray(goal.steps) ? goal.steps : [];
+  const vision = Array.isArray(goal.vision) ? goal.vision : [];
+  const visionMarkup = vision.length
+    ? `<div class="vision-media-grid">${vision.map((media) => {
+      const source = media.dataUrl || `${API_BASE_URL}/api/goals/${encodeURIComponent(goal.id)}/media/${encodeURIComponent(media.id)}`;
+      const preview = media.type === 'video/mp4'
+        ? `<video src="${escapeHTML(source)}" controls preload="metadata" crossorigin="use-credentials" aria-label="${escapeHTML(media.name)}"></video>`
+        : `<img src="${escapeHTML(source)}" alt="${escapeHTML(media.name)}" loading="lazy" crossorigin="use-credentials">`;
+      return `<figure class="vision-media-item">${preview}<figcaption>${escapeHTML(media.name)}</figcaption></figure>`;
+    }).join('')}</div>`
+    : '<p class="goal-detail-empty">Add an image or MP4 video to picture this goal.</p>';
   const whyPoints = String(goal.why || '').split(/\r?\n/).map((point) =>
     point.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()
   ).filter(Boolean);
@@ -465,6 +533,10 @@ function renderGoalDetail() {
       <section class="goal-detail-item" aria-labelledby="goal-where-heading">
         <h2 class="goal-detail-card-heading" id="goal-where-heading">Where?</h2>
         <div class="goal-detail-card"><p class="goal-detail-where">${escapeHTML(goal.where || 'Not specified')}</p></div>
+      </section>
+      <section class="goal-detail-item goal-detail-vision" aria-labelledby="goal-vision-heading">
+        <h2 class="goal-detail-card-heading" id="goal-vision-heading">Vision</h2>
+        <div class="goal-detail-card">${visionMarkup}</div>
       </section>
       <section class="goal-detail-item" aria-labelledby="goal-scripture-heading">
         <h2 class="goal-detail-card-heading" id="goal-scripture-heading">Scripture</h2>
@@ -539,11 +611,11 @@ function renderDashboard() {
 function renderFilters() {
   const select = $('#filter-where');
   const current = select.value;
-  const categories = [...new Set(state.goals.map((goal) => String(goal.where || '').trim()).filter(Boolean))].sort();
-  select.innerHTML = '<option value="all">All categories</option>' + categories.map((category) =>
-    `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`
+  const areas = [...new Set(state.goals.map((goal) => String(goal.where || '').trim()).filter(Boolean))].sort();
+  select.innerHTML = '<option value="all">All areas</option>' + areas.map((area) =>
+    `<option value="${escapeHTML(area)}">${escapeHTML(area)}</option>`
   ).join('');
-  select.value = categories.includes(current) ? current : 'all';
+  select.value = areas.includes(current) ? current : 'all';
 }
 
 function renderAllGoals() {
@@ -553,29 +625,15 @@ function renderAllGoals() {
   const status = $('#filter-status').value;
   const where = $('#filter-where').value;
   const goals = sortedGoals(state.goals.filter((goal) => {
-    const searchText = [goal.title, goal.what, goal.why, goal.where, goal.scriptureBook, goal.scriptureChapter, goal.scriptureVerse, scriptureWords(goal)].join(' ').toLowerCase();
+    const searchText = [goal.title, goal.why, goal.where, goal.scriptureBook, goal.scriptureChapter, goal.scriptureVerse, scriptureWords(goal)].join(' ').toLowerCase();
     return (!query || searchText.includes(query)) &&
       (timeframe === 'all' || goal.timeframe === timeframe) &&
       (status === 'all' || goal.status === status) &&
       (where === 'all' || goal.where === where);
   }));
-  const categories = new Map();
-  goals.forEach((goal) => {
-    const category = String(goal.where || '').trim() || 'Uncategorized';
-    if (!categories.has(category)) categories.set(category, []);
-    categories.get(category).push(goal);
-  });
-  const filtered = query || timeframe !== 'all' || status !== 'all' || where !== 'all';
-  $('#list-summary').textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'} in ${categories.size} ${categories.size === 1 ? 'category' : 'categories'}${filtered ? ' matching your filters' : ' in your blueprint'}`;
-  $('#all-goals').innerHTML = categories.size
-    ? [...categories.entries()]
-      .sort(([a], [b]) => a === 'Uncategorized' ? 1 : b === 'Uncategorized' ? -1 : a.localeCompare(b))
-      .map(([category, categoryGoals], index) => `
-        <section class="goal-category-section" aria-labelledby="goal-category-${index}">
-          <div class="goal-category-heading"><h2 id="goal-category-${index}">${escapeHTML(category)}</h2><span>${categoryGoals.length} ${categoryGoals.length === 1 ? 'goal' : 'goals'}</span></div>
-          <div class="goal-grid">${categoryGoals.map(renderGoalCard).join('')}</div>
-        </section>`)
-      .join('')
+  $('#list-summary').textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}${query || timeframe !== 'all' || status !== 'all' || where !== 'all' ? ' match your filters' : ' in your blueprint'}`;
+  $('#all-goals').innerHTML = goals.length
+    ? goals.map(renderGoalCard).join('')
     : `<div class="empty-state"><span>${iconSvg('search')}</span><h3>Nothing found in this space.</h3><p>Try another search or filter.</p></div>`;
 }
 
@@ -678,11 +736,36 @@ function render() {
   renderDailyScripture();
 }
 
+function renderVisionDraft() {
+  const selectedFiles = [...$('#goal-vision-files').files];
+  $('#goal-vision-current').innerHTML = `
+    ${state.goalVisionDraft.map((media) => `
+      <div class="vision-draft-item">
+        <span>${escapeHTML(media.name)}</span>
+        <button class="text-button" type="button" data-action="remove-vision-media" data-media-id="${escapeHTML(media.id)}" aria-label="Remove ${escapeHTML(media.name)}">Remove</button>
+      </div>`).join('')}
+    ${selectedFiles.map((file) => `<div class="vision-draft-item"><span>${escapeHTML(file.name)} <small>Ready to upload</small></span></div>`).join('')}`;
+  $('#clear-vision-files').hidden = selectedFiles.length === 0;
+  $('#vision-media-count').textContent = `${state.goalVisionDraft.length + selectedFiles.length} of ${maxVisionItems} files selected`;
+}
+
+function offlineVisionFileSize(media) {
+  const prefix = `data:${media.type};base64,`;
+  if (typeof media.dataUrl !== 'string' || !media.dataUrl.startsWith(prefix)) return null;
+  const encoded = media.dataUrl.slice(prefix.length);
+  if (!encoded || encoded.length % 4 !== 0 ||
+      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) return null;
+  return encoded.length / 4 * 3 - (encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0);
+}
+
 function openGoalDialog(goal = null) {
   $('#goal-form').reset();
+  state.goalVisionDraft = Array.isArray(goal?.vision) ? goal.vision.map((media) => ({ ...media })) : [];
+  renderVisionDraft();
   $('.advanced-fields').open = Boolean(goal && (
     goal.quarter || goal.frequency !== 'once' || goal.where ||
     goal.scriptureBook || goal.scriptureChapter || goal.scriptureVerse || goal.scriptureText || goal.scripture ||
+    goal.vision?.length ||
     goal.status !== 'Not Started' || goalProgress(goal) > 0
   ));
   $('#goal-id').value = goal ? goal.id : '';
@@ -691,7 +774,6 @@ function openGoalDialog(goal = null) {
   $('#goal-title').value = goal?.title || '';
   $('#goal-timeframe').value = goal?.timeframe || (state.focus === 'year' ? 'year' : 'month');
   $('#goal-quarter').value = goal?.quarter || '';
-  $('#goal-what').value = goal?.what || '';
   $('#goal-date').value = goal?.date || dateKey(new Date());
   $('#goal-frequency').value = goal?.frequency || 'once';
   $('#goal-why').value = goal?.why || '';
@@ -709,18 +791,6 @@ function openGoalDialog(goal = null) {
   $('#goal-title').focus();
 }
 
-function goalIdFromLocation() {
-  return goalRouteFromLocation().id;
-}
-
-function goalDetailPageFromLocation() {
-  return goalRouteFromLocation().page;
-}
-
-function goalLocation(id, page = 'overview') {
-  return `${window.location.pathname}${window.location.search}#goal/${encodeURIComponent(id)}${page === 'steps' ? '/steps' : ''}`;
-}
-
 function findGoal(id) {
   return state.goals.find((goal) => goal.id === id);
 }
@@ -730,37 +800,20 @@ function goalRouteFromLocation() {
   if (!match) return { id: '', page: 'overview' };
   try {
     return { id: decodeURIComponent(match[1]), page: match[2] || 'overview' };
-function openGoalSteps(id) {
-  if (!findGoal(id)) return;
-  state.goalDetailId = id;
-  state.goalDetailPage = 'steps';
-  window.history.pushState({ goalDetailId: id, goalDetailPage: 'steps' }, '', goalLocation(id, 'steps'));
-  renderGoalDetail();
-  $('#goal-detail-page').scrollTo({ top: 0, behavior: 'instant' });
-}
-
-function backToGoalOverview() {
-  if (state.goalDetailId &&
-      window.history.state?.goalDetailId === state.goalDetailId &&
-      window.history.state?.goalDetailPage === 'steps' &&
-      goalDetailPageFromLocation() === 'steps') {
-    window.history.back();
-    return;
-  }
-  if (!state.goalDetailId) return;
-  state.goalDetailPage = 'overview';
-  window.history.replaceState({ goalDetailId: state.goalDetailId, goalDetailPage: 'overview' }, '', goalLocation(state.goalDetailId));
-  renderGoalDetail();
-  $('#goal-detail-page').scrollTo({ top: 0, behavior: 'instant' });
-}
-
   } catch {
     return { id: '', page: 'overview' };
   }
 }
 
+function goalIdFromLocation() {
+  return goalRouteFromLocation().id;
+}
+
+function goalLocation(id, page = 'overview') {
+  return `${window.location.pathname}${window.location.search}#goal/${encodeURIComponent(id)}${page === 'steps' ? '/steps' : ''}`;
+}
+
 function openGoalDetail(id) {
-  state.goalDetailPage = 'overview';
   if (!findGoal(id)) return;
   state.goalDetailId = id;
   state.goalDetailPage = 'overview';
@@ -775,6 +828,7 @@ function closeGoalDetail() {
     return;
   }
   state.goalDetailId = '';
+  state.goalDetailPage = 'overview';
   window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   render();
 }
@@ -789,12 +843,50 @@ async function saveGoalFromForm(event) {
   const previousProgress = growthProgress();
   const id = $('#goal-id').value;
   const previous = id ? findGoal(id) : null;
+  const selectedFiles = [...$('#goal-vision-files').files];
+  if (state.goalVisionDraft.length + selectedFiles.length > maxVisionItems) {
+    showToast(`A goal can have up to ${maxVisionItems} vision files.`);
+    return;
+  }
+  for (const file of selectedFiles) {
+    const type = visionFileType(file);
+    if (!type || file.size === 0) {
+      showToast(`${file.name} is empty or is not a supported image or MP4 video.`);
+      return;
+    }
+    const maxSize = isDesktopApp || type !== 'video/mp4' ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
+    if (file.size > maxSize) {
+      showToast(`${file.name} exceeds the ${Math.floor(maxSize / (1024 * 1024))} MB file limit.`);
+      return;
+    }
+  }
+  const offlineVisionSizes = state.goalVisionDraft.map(offlineVisionFileSize);
+  if (isDesktopApp && offlineVisionSizes.some((size) => size === null || size === 0 || size > 10 * 1024 * 1024)) {
+    showToast('A saved vision file is invalid or oversized. Remove it and add it again.');
+    return;
+  }
+  const offlineVisionBytes = offlineVisionSizes.reduce((total, size) => total + (size || 0), 0);
+  if (isDesktopApp && offlineVisionBytes + selectedFiles.reduce((total, file) => total + file.size, 0) > 30 * 1024 * 1024) {
+    showToast('Keep offline vision media under 30 MB per goal.');
+    return;
+  }
+  const goalId = id || createId();
+  const uploadedMedia = [];
+  try {
+    for (const file of selectedFiles) uploadedMedia.push(await uploadVisionMedia(goalId, file));
+  } catch (error) {
+    await removeUnlinkedVisionMedia(goalId, uploadedMedia);
+    showToast(error.message || 'The vision media could not be uploaded.');
+    return;
+  }
+  const previousGoals = state.goals;
+  const vision = [...state.goalVisionDraft, ...uploadedMedia];
   const goal = {
-    id: id || createId(),
+    id: goalId,
     title: $('#goal-title').value.trim(),
     timeframe: $('#goal-timeframe').value,
     quarter: $('#goal-quarter').value,
-    what: $('#goal-what').value.trim(),
+    what: previous?.what || '',
     date: $('#goal-date').value,
     frequency: $('#goal-frequency').value,
     why: $('#goal-why').value.trim(),
@@ -807,13 +899,16 @@ async function saveGoalFromForm(event) {
     status: $('#goal-status').value,
     progress: Number($('#goal-progress').value),
     steps: previous?.steps || [],
-    reflection: previous?.reflection || ''
+    reflection: previous?.reflection || '',
+    vision: isDesktopApp ? vision : vision.map(({ id: mediaId, name, type }) => ({ id: mediaId, name, type }))
   };
-  if (previous) state.goals = state.goals.map((item) => item.id === id ? goal : item);
-  else state.goals.push(goal);
+  state.goals = previous
+    ? state.goals.map((item) => item.id === id ? goal : item)
+    : [...state.goals, goal];
   const saved = await persistGoals();
   if (!saved) {
-    if (!id) $('#goal-id').value = goal.id;
+    state.goals = previousGoals;
+    await removeUnlinkedVisionMedia(goal.id, uploadedMedia);
     render();
     return;
   }
@@ -840,7 +935,6 @@ async function updateStep(id, index, done) {
 
 async function duplicateGoal(id) {
   const goal = findGoal(id);
-    state.goalDetailPage = 'overview';
   if (!goal) return;
   state.goals.push({ ...goal, id: createId(), title: `${goal.title} (copy)`, steps: (goal.steps || []).map((step) => ({ ...step })), status: 'Not Started', progress: 0, reflection: '' });
   const saved = await persistGoals();
@@ -855,6 +949,7 @@ async function deleteGoal(id) {
   const saved = await persistGoals();
   if (state.goalDetailId === id) {
     state.goalDetailId = '';
+    state.goalDetailPage = 'overview';
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   }
   render();
@@ -921,6 +1016,33 @@ function validateImportedGoals(records) {
     if (!Array.isArray(steps) || steps.some((step) => !step || typeof step !== 'object' || typeof step.text !== 'string')) {
       throw new Error(`Goal “${item.title}” has invalid action steps.`);
     }
+    const visionFiles = item.vision || [];
+    if (!Array.isArray(visionFiles) || visionFiles.length > maxVisionItems) {
+      throw new Error(`Goal “${item.title}” has too many vision files.`);
+    }
+    let visionBytes = 0;
+    const vision = visionFiles.map((media) => {
+      if (!media || typeof media.id !== 'string' || !media.id || media.id.length > 128 ||
+          typeof media.name !== 'string' || !media.name.trim() || media.name.length > 255 ||
+          !Object.values(visionMediaTypeByExtension).includes(media.type)) {
+        throw new Error(`Goal “${item.title}” has invalid vision media.`);
+      }
+      if (isDesktopApp) {
+        const fileSize = offlineVisionFileSize(media);
+        if (fileSize === null || fileSize === 0 || fileSize > 10 * 1024 * 1024) {
+          throw new Error(`Goal “${item.title}” has an invalid or oversized offline vision file.`);
+        }
+        visionBytes += fileSize;
+        return { id: media.id, name: media.name, type: media.type, dataUrl: media.dataUrl };
+      }
+      if (media.dataUrl !== undefined) {
+        throw new Error(`Goal “${item.title}” contains offline vision files. Upload them to the signed-in account before importing this backup.`);
+      }
+      return { id: media.id, name: media.name, type: media.type };
+    });
+    if (isDesktopApp && visionBytes > 30 * 1024 * 1024) {
+      throw new Error(`Goal “${item.title}” exceeds the 30 MB offline vision limit.`);
+    }
     return {
       id: typeof item.id === 'string' && item.id ? item.id : createId(),
       title: item.title.trim(),
@@ -939,7 +1061,8 @@ function validateImportedGoals(records) {
       status: item.status,
       progress: Math.max(0, Math.min(100, Number(item.progress) || 0)),
       steps: steps.map((step) => ({ text: step.text, month: Number.isInteger(step.month) && step.month >= 0 && step.month <= 11 ? step.month : null, done: Boolean(step.done) })),
-      reflection: typeof item.reflection === 'string' ? item.reflection : ''
+      reflection: typeof item.reflection === 'string' ? item.reflection : '',
+      vision
     };
   });
   if (new Set(imported.map((goal) => goal.id)).size !== imported.length) {
@@ -962,51 +1085,143 @@ function goalExportRows(goal) {
     ? `Yearly blueprint${goal.quarter ? ` - ${goal.quarter}` : ''}`
     : 'This month';
   const steps = Array.isArray(goal.steps) ? goal.steps : [];
+  const vision = Array.isArray(goal.vision) ? goal.vision.map((media) => media.name).filter(Boolean).join('\n') : '';
   const scripture = [scriptureReference(goal), scriptureWords(goal)].filter(Boolean).join('\n');
   return [
-    ['Description', goal.what],
-    ['Why it matters', goal.why],
-    ['Area', goal.where],
-    ['Timeframe', timeframe],
-    ['Target date', goal.date ? new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(dateFromKey(goal.date)) : ''],
+    ['When', [timeframe, goal.date ? new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(dateFromKey(goal.date)) : '', goal.status || 'Not Started', `${goalProgress(goal)}% complete`].filter(Boolean).join(' · ')],
+    ['Why?', goal.why],
+    ['Where?', goal.where],
+    ['Vision', vision],
     ['Frequency', goal.frequency],
     ['Scripture', scripture],
-    ['Status', goal.status || 'Not Started'],
-    ['Progress', `${goalProgress(goal)}%`],
     ['Steps', steps.map((step) => `${step.done ? 'Complete' : 'To do'}: ${step.text}`).join('\n')],
     ['Reflection', goal.reflection]
   ].filter(([, value]) => value !== undefined && value !== null && String(value).trim());
 }
 
-function buildGoalsPdfDocument(goals) {
-  const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(new Date());
-  const sections = goals.map((goal, index) => `
-    <section class="goal">
-      <h2><span>${index + 1}.</span> ${escapeHTML(goal.title || 'Untitled goal')}</h2>
-      <table><tbody>${goalExportRows(goal).map(([label, value]) => `
-        <tr><th scope="row">${escapeHTML(label)}</th><td>${escapeHTML(value).replace(/\r?\n/g, '<br>')}</td></tr>`).join('')}
-      </tbody></table>
-    </section>`).join('');
-  return `<!doctype html>
-    <html lang="en"><head><meta charset="utf-8"><title>Rooted - My Goals</title>
-    <style>
-      @page { size: A4 portrait; margin: 14mm; }
-      * { box-sizing: border-box; }
-      body { margin: 0 auto; max-width: 900px; color: #26342d; font: 11pt/1.5 Arial, Helvetica, sans-serif; }
-      h1 { margin: 0; color: #263c31; font-size: 24pt; }
-      .subtitle { margin: 5px 0 22px; color: #596a60; font-size: 10pt; }
-      .goal { margin: 0 0 22px; break-inside: avoid-page; }
-      .goal h2 { margin: 0; padding: 9px 12px; border-left: 4px solid #35463e; background: #f0f3f0; color: #263c31; font-size: 14pt; line-height: 1.3; overflow-wrap: anywhere; }
-      .goal h2 span { color: #596a60; }
-      table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-      th, td { padding: 7px 10px; border: 1px solid #d7dfd9; text-align: left; vertical-align: top; overflow-wrap: anywhere; white-space: normal; }
-      th { width: 26%; background: #f0f3f0; color: #35463e; font-weight: 700; }
-      td { white-space: pre-wrap; }
-      @media screen { body { padding: 28px; } .goal { margin-bottom: 28px; } }
-    </style></head><body>
-    <h1>My goals</h1><p class="subtitle">${goals.length} goal${goals.length === 1 ? '' : 's'} · Exported ${escapeHTML(date)}</p>
-    ${sections}
-    </body></html>`;
+function buildCategoryPdfDocument(goals, category) {
+  const { jsPDF } = window.jspdf;
+  const document = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageWidth = document.internal.pageSize.getWidth();
+  const pageHeight = document.internal.pageSize.getHeight();
+  const margin = 12;
+  const gap = 8;
+  const columnWidth = (pageWidth - margin * 2 - gap) / 2;
+  const bottom = pageHeight - 12;
+  const palette = [[53, 70, 62], [83, 112, 91], [172, 111, 77], [98, 116, 153], [145, 104, 138]];
+  let pageNumber = 0;
+  let columnY = [0, 0];
+
+  const startPage = (goal, goalIndex, continuation = false) => {
+    if (pageNumber > 0) document.addPage();
+    pageNumber += 1;
+    document.setFillColor(247, 247, 244);
+    document.rect(0, 0, pageWidth, pageHeight, 'F');
+    document.setFillColor(...palette[0]);
+    document.rect(0, 0, pageWidth, 27, 'F');
+    document.setTextColor(255, 255, 255);
+    document.setFont('helvetica', 'bold');
+    document.setFontSize(12);
+    const categoryLines = document.splitTextToSize(`ROOTED  /  ${category}`, pageWidth - margin * 2).slice(0, 2);
+    document.text(categoryLines, margin, categoryLines.length > 1 ? 9 : 12);
+    document.setFont('helvetica', 'normal');
+    document.setFontSize(7);
+    document.text(`${goals.length} ${goals.length === 1 ? 'goal' : 'goals'} in this category`, margin, 20);
+    document.setTextColor(67, 83, 73);
+    document.setFont('helvetica', 'normal');
+    document.setFontSize(8);
+    document.text(`GOAL ${goalIndex + 1}${continuation ? ' · CONTINUED' : ''}`, pageWidth - margin, 20, { align: 'right' });
+
+    document.setFillColor(255, 250, 213);
+    document.setDrawColor(...palette[0]);
+    document.setLineWidth(0.7);
+    document.roundedRect(margin + 30, 34, pageWidth - (margin + 30) * 2, 20, 6, 6, 'FD');
+    document.setTextColor(38, 52, 45);
+    document.setFont('helvetica', 'bold');
+    document.setFontSize(14);
+    const titleLines = document.splitTextToSize(goal.title || 'Untitled goal', pageWidth - 100).slice(0, 2);
+    document.text(titleLines, pageWidth / 2, titleLines.length > 1 ? 42 : 46, { align: 'center' });
+    document.setDrawColor(...palette[0]);
+    document.setLineWidth(0.8);
+    document.line(pageWidth / 2, 54, pageWidth / 2, 61);
+    columnY = [63, 63];
+  };
+
+  const drawCard = (label, lines, x, y, width, color) => {
+    const lineHeight = 4;
+    const height = 13 + Math.max(1, lines.length) * lineHeight;
+    document.setFillColor(255, 255, 255);
+    document.setDrawColor(216, 222, 216);
+    document.setLineWidth(0.35);
+    document.roundedRect(x, y, width, height, 3, 3, 'FD');
+    document.setFillColor(...color);
+    document.roundedRect(x, y, width, 8, 3, 3, 'F');
+    document.rect(x, y + 5, width, 3, 'F');
+    document.setTextColor(255, 255, 255);
+    document.setFont('helvetica', 'bold');
+    document.setFontSize(8);
+    document.text(label, x + 4, y + 5.5);
+    document.setTextColor(42, 54, 46);
+    document.setFont('helvetica', 'normal');
+    document.setFontSize(8);
+    document.text(lines.length ? lines : ['—'], x + 4, y + 12);
+    return height;
+  };
+
+  goals.forEach((goal, goalIndex) => {
+    startPage(goal, goalIndex);
+    const rows = goalExportRows(goal);
+    rows.forEach(([label, value], rowIndex) => {
+      const color = palette[(rowIndex % (palette.length - 1)) + 1];
+      const column = columnY[0] <= columnY[1] ? 0 : 1;
+      const x = margin + column * (columnWidth + gap);
+      const lines = document.splitTextToSize(String(value), columnWidth - 10);
+      const maxCardHeight = bottom - 63;
+      if (13 + lines.length * 4 > maxCardHeight) {
+        const linesPerPage = Math.floor((maxCardHeight - 13) / 4);
+        if (columnY.some((position) => position > 63)) startPage(goal, goalIndex, true);
+        for (let offset = 0; offset < lines.length; offset += linesPerPage) {
+          if (offset > 0) startPage(goal, goalIndex, true);
+          const part = lines.slice(offset, offset + linesPerPage);
+          drawCard(`${label}${offset ? ' · CONTINUED' : ''}`, part, margin, 63, pageWidth - margin * 2, color);
+        }
+        columnY = [bottom, bottom];
+        return;
+      }
+      const cardHeight = 13 + Math.max(1, lines.length) * 4;
+      if (columnY[column] + cardHeight > bottom) {
+        startPage(goal, goalIndex, true);
+      }
+      const cardColumn = columnY[0] <= columnY[1] ? 0 : 1;
+      const cardX = margin + cardColumn * (columnWidth + gap);
+      const drawnHeight = drawCard(label, lines, cardX, columnY[cardColumn], columnWidth, color);
+      columnY[cardColumn] += drawnHeight + 5;
+    });
+  });
+  return document.output('blob');
+}
+
+function categoryFileSlug(category) {
+  return category.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'uncategorized';
+}
+
+async function downloadCategoryPdfs(goals) {
+  const categories = new Map();
+  goals.forEach((goal) => {
+    const category = String(goal.where || '').trim() || 'Uncategorized';
+    if (!categories.has(category)) categories.set(category, []);
+    categories.get(category).push(goal);
+  });
+  const archive = new window.JSZip();
+  [...categories.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .forEach(([category, categoryGoals], index) => {
+      const filename = `rooted-${categoryFileSlug(category)}-${index + 1}.pdf`;
+      archive.file(filename, buildCategoryPdfDocument(sortedGoals(categoryGoals), category));
+    });
+  const blob = await archive.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+  downloadBlob('rooted-goals-by-category.zip', blob);
 }
 
 function wrapCanvasText(context, text, maxWidth) {
@@ -1138,31 +1353,35 @@ function downloadGoalsImage(goals) {
   }, 'image/png');
 }
 
-function exportGoals(format) {
+async function exportGoals(format) {
   if (!state.goals.length) {
     showToast('Add a goal before exporting your blueprint.');
     return;
   }
   const goals = sortedGoals(state.goals);
   if (format === 'pdf') {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      showToast('Your browser blocked the PDF export window. Allow pop-ups and try again.');
-      return;
+    try {
+      await downloadCategoryPdfs(goals);
+      showToast('Downloaded a ZIP with a separate PDF for each category.');
+    } catch (error) {
+      console.error('Could not export category PDFs:', error);
+      showToast('Could not create the category PDFs. Please try again.');
     }
-    printWindow.document.open();
-    printWindow.document.write(buildGoalsPdfDocument(goals));
-    printWindow.document.close();
-    window.setTimeout(() => {
-      if (printWindow.closed) return;
-      printWindow.focus();
-      printWindow.print();
-    }, 250);
   } else if (format === 'png') {
     downloadGoalsImage(goals);
   } else {
-    showToast('Choose PDF or PNG image to export your goals.');
+    showToast('Choose category PDFs or a PNG image to export your goals.');
   }
+}
+
+function exportGoalsBackup() {
+  if (!state.goals.length) {
+    showToast('Add a goal before downloading a backup.');
+    return;
+  }
+  const backup = new Blob([JSON.stringify(sortedGoals(state.goals), null, 2)], { type: 'application/json' });
+  downloadBlob('rooted-goals-backup.json', backup);
+  showToast('Your goal backup has been downloaded.');
 }
 
 function importGoals(file) {
@@ -1250,6 +1469,14 @@ function showAuthScreen(message = '', success = false) {
   $('#app-layout').hidden = true;
   $('#auth-view').hidden = false;
   $('#auth-loading').hidden = true;
+  if (isDesktopApp) {
+    $('#auth-heading').textContent = 'Rooted could not start';
+    $('#auth-description').textContent = 'Your local data could not be opened.';
+    $('#auth-form').hidden = true;
+    $('#auth-switchline').hidden = true;
+    setAuthFeedback(message || 'Close and reopen the app. Your saved data has not been removed.');
+    return;
+  }
   $('#auth-form').hidden = false;
   $('#auth-switchline').hidden = false;
   setAuthFeedback(message, success);
@@ -1267,7 +1494,9 @@ async function enterApp(user) {
   const goalRoute = goalRouteFromLocation();
   state.goalDetailId = goalRoute.id;
   state.goalDetailPage = goalRoute.page;
-  $('#account-email').textContent = user.email;
+  $('#account-email').textContent = isDesktopApp ? 'This device' : user.email;
+  $('#account-email').nextElementSibling.textContent = isDesktopApp ? 'Stored on this PC' : 'Signed in';
+  $('#logout-button').hidden = isDesktopApp;
   $('#auth-view').hidden = true;
   $('#app-layout').hidden = false;
   render();
@@ -1411,6 +1640,11 @@ function bindEvents() {
   goalDialog.addEventListener('click', (event) => {
     if (event.target === goalDialog) goalDialog.close();
   });
+  $('#goal-vision-files').addEventListener('change', renderVisionDraft);
+  $('#clear-vision-files').addEventListener('click', () => {
+    $('#goal-vision-files').value = '';
+    renderVisionDraft();
+  });
   $('#goal-progress').addEventListener('input', (event) => {
     $('#progress-value').textContent = `${event.target.value}%`;
   });
@@ -1438,7 +1672,10 @@ function bindEvents() {
       const { id } = action.dataset;
       if (action.dataset.action === 'open-goal') openGoalDetail(id);
       if (action.dataset.action === 'back-to-goals') closeGoalDetail();
-      if (action.dataset.action === 'back-to-goal-overview') backToGoalOverview();
+      if (action.dataset.action === 'remove-vision-media') {
+        state.goalVisionDraft = state.goalVisionDraft.filter((media) => media.id !== action.dataset.mediaId);
+        renderVisionDraft();
+      }
       if (action.dataset.action === 'edit') openGoalDialog(findGoal(id));
       if (action.dataset.action === 'duplicate') duplicateGoal(id);
       if (action.dataset.action === 'delete') deleteGoal(id);
@@ -1555,6 +1792,11 @@ function bindEvents() {
       $('#export-button').setAttribute('aria-expanded', 'false');
       exportGoals(format);
     });
+  });
+  $('#export-json').addEventListener('click', () => {
+    $('#export-menu').classList.add('hidden');
+    $('#export-button').setAttribute('aria-expanded', 'false');
+    exportGoalsBackup();
   });
   $('#import-button').addEventListener('click', () => $('#import-file').click());
   $('#import-file').addEventListener('change', (event) => {
@@ -1725,6 +1967,7 @@ async function initialize() {
   state.personalization = readPersonalization();
   applyTheme(theme);
   applyPersonalization();
+  if (isDesktopApp) document.documentElement.dataset.desktopApp = 'true';
   $('#today-label').textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date()).toUpperCase();
   setAuthMode('login');
   bindEvents();
