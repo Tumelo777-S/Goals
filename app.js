@@ -490,7 +490,9 @@ function renderGoalDetail() {
     </div>`;
   page.innerHTML = `
     <div class="goal-detail-header">
-      <button class="button button-quiet" data-action="${state.goalDetailPage === 'steps' ? 'back-to-goal-overview' : 'back-to-goals'}">${iconSvg('chevron-left')} ${state.goalDetailPage === 'steps' ? 'Goal overview' : 'Back'}</button>
+      ${state.goalDetailPage === 'steps'
+        ? `<a class="button button-quiet" href="${escapeHTML(goalLocation(goal.id))}">${iconSvg('chevron-left')} Goal overview</a>`
+        : `<button class="button button-quiet" data-action="back-to-goals">${iconSvg('chevron-left')} Back</button>`}
       <div class="goal-detail-actions">
         ${state.goalDetailPage === 'overview' ? `<a class="button button-outline goal-steps-nav-button" href="${escapeHTML(goalLocation(goal.id, 'steps'))}">Steps and Reflection ${iconSvg('arrow-right')}</a>` : ''}
         <button class="button button-outline" data-action="edit" data-id="${escapeHTML(goal.id)}">Edit goal</button>
