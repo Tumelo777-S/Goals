@@ -65,6 +65,7 @@ const state = {
   goals: [],
   badges: [],
   view: 'dashboard',
+  goalDetailId: '',
   focus: 'month',
   calendarMode: 'month',
   calendarDate: startOfMonth(new Date()),
@@ -365,6 +366,17 @@ function openBadgeDetails(id) {
 
 function renderGoalCard(goal) {
   const progress = goalProgress(goal);
+  if (state.view === 'goals') {
+    const reference = scriptureReference(goal);
+    return `<article class="goal-card goal-card-summary">
+      <button class="goal-summary-open" data-action="open-goal" data-id="${escapeHTML(goal.id)}" aria-label="View ${escapeHTML(goal.title)}">
+        <strong class="goal-summary-title">${escapeHTML(goal.title)}</strong>
+        <span class="goal-summary-progress"><span>Progress</span><strong>${progress}%</strong></span>
+        <span class="progress-track" role="progressbar" aria-label="Goal progress" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress}%"></span></span>
+        <span class="goal-summary-scripture"><span>Scripture</span><strong>${escapeHTML(reference || 'No scripture added')}</strong></span>
+      </button>
+    </article>`;
+  }
   const steps = Array.isArray(goal.steps) ? goal.steps : [];
   const groupedSteps = new Map();
   steps.forEach((step, index) => {
@@ -393,7 +405,7 @@ function renderGoalCard(goal) {
   const scripture = reference || words ? `<div class="goal-scripture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.75h10a1 1 0 0 1 1 1V21l-6-4-6 4V5.75a1 1 0 0 1 1-1Z"></path></svg><div class="goal-scripture-copy">${reference ? `<strong>${escapeHTML(reference)}</strong>` : ''}${words ? `<span>${escapeHTML(words)}</span>` : ''}</div></div>` : '';
   return `<article class="goal-card">
     <div class="goal-card-top"><div class="goal-card-tags">${goal.where ? `<span class="where-tag">${escapeHTML(goal.where)}</span>` : ''}<span class="goal-tag ${goal.timeframe === 'year' ? 'tag-year' : 'tag-month'}">${goal.timeframe === 'year' ? 'YEARLY' : 'THIS MONTH'}${goal.quarter ? ` · ${escapeHTML(goal.quarter)}` : ''}</span></div><div class="goal-card-tools"><span class="goal-date">${goal.date ? `${iconSvg('clock')}${escapeHTML(new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dateFromKey(goal.date)))}` : 'No date'}</span><span class="progress-ring" style="--progress:${progress * 3.6}deg" role="img" aria-label="${progress}% complete"><span>${progress}</span></span><button class="more-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="Goal actions">${iconSvg('more')}</button></div></div>
-    <button class="goal-title-button" data-action="edit" data-id="${escapeHTML(goal.id)}"><h3>${escapeHTML(goal.title)}</h3></button>
+    <button class="goal-title-button" data-action="open-goal" data-id="${escapeHTML(goal.id)}"><h3>${escapeHTML(goal.title)}</h3></button>
     ${goal.what ? `<p class="goal-what">${escapeHTML(goal.what)}</p>` : ''}
     ${goal.why ? `<p class="goal-why">${escapeHTML(goal.why)}</p>` : ''}
     <div class="progress-track" role="progressbar" aria-label="Goal progress" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress}%"></span></div>
@@ -407,6 +419,62 @@ function renderGoalCard(goal) {
     <form class="subtask-form hidden" data-goal-id="${escapeHTML(goal.id)}"><input maxlength="120" aria-label="New action step" placeholder="One small next step..."><select aria-label="Month for action step">${Array.from({ length: 12 }, (_, month) => `<option value="${month}" ${month === (goal.date ? dateFromKey(goal.date).getMonth() : new Date().getMonth()) ? 'selected' : ''}>${new Intl.DateTimeFormat(undefined, { month: 'short' }).format(new Date(2020, month, 1))}</option>`).join('')}</select><button type="submit" aria-label="Save action step">Add</button></form>
     <div class="goal-menu hidden" data-menu="${escapeHTML(goal.id)}"><button data-action="edit" data-id="${escapeHTML(goal.id)}">Edit goal</button><button data-action="duplicate" data-id="${escapeHTML(goal.id)}">Duplicate</button><button data-action="delete" data-id="${escapeHTML(goal.id)}">Delete</button></div>
   </article>`;
+}
+
+function renderGoalDetail() {
+  const page = $('#goal-detail-page');
+  const goal = findGoal(state.goalDetailId);
+  if (!goal) {
+    if (goalIdFromLocation()) {
+      state.goalDetailId = '';
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+    page.classList.add('hidden');
+    $('#app-layout').hidden = false;
+    document.body.classList.remove('goal-detail-open');
+    return;
+  }
+
+  const progress = goalProgress(goal);
+  const reference = scriptureReference(goal);
+  const words = scriptureWords(goal);
+  const steps = Array.isArray(goal.steps) ? goal.steps : [];
+  page.innerHTML = `
+    <div class="goal-detail-header">
+      <button class="button button-quiet" data-action="back-to-goals">${iconSvg('chevron-left')} Back</button>
+      <div class="goal-detail-actions">
+        <button class="button button-outline" data-action="reflect" data-id="${escapeHTML(goal.id)}">${iconSvg('pencil')} Reflect</button>
+        <button class="button button-outline" data-action="edit" data-id="${escapeHTML(goal.id)}">Edit goal</button>
+        ${goal.status !== 'Completed' ? `<button class="button button-primary" data-action="complete" data-id="${escapeHTML(goal.id)}">${iconSvg('check')} Complete</button>` : ''}
+        <button class="icon-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="More goal actions">${iconSvg('more')}</button>
+        <div class="goal-menu hidden" data-menu="${escapeHTML(goal.id)}"><button data-action="duplicate" data-id="${escapeHTML(goal.id)}">Duplicate</button><button data-action="delete" data-id="${escapeHTML(goal.id)}">Delete</button></div>
+      </div>
+    </div>
+    <div class="goal-detail-content">
+      <p class="eyebrow">YOUR GOAL</p>
+      <h1 id="goal-detail-title">${escapeHTML(goal.title)}</h1>
+      <div class="goal-detail-progress">
+        <div class="goal-detail-progress-label"><span>Progress</span><strong>${progress}%</strong></div>
+        <div class="progress-track" role="progressbar" aria-label="Goal progress" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress}%"></span></div>
+      </div>
+      <div class="goal-detail-meta">
+        <span class="status-pill status-${statusClass(goal.status)}">${escapeHTML(goal.status || 'Not Started')}</span>
+        ${goal.date ? `<span>${iconSvg('clock')} ${escapeHTML(new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(dateFromKey(goal.date)))}</span>` : ''}
+        ${goal.where ? `<span>${escapeHTML(goal.where)}</span>` : ''}
+      </div>
+      ${goal.what ? `<section class="goal-detail-section"><h2>What I’ll do</h2><p>${escapeHTML(goal.what)}</p></section>` : ''}
+      ${goal.why ? `<section class="goal-detail-section"><h2>Why it matters</h2><p>${escapeHTML(goal.why)}</p></section>` : ''}
+      ${reference || words ? `<section class="goal-detail-scripture"><p class="eyebrow">SCRIPTURE</p>${reference ? `<h2>${escapeHTML(reference)}</h2>` : ''}${words ? `<p>${escapeHTML(words)}</p>` : ''}</section>` : ''}
+      <section class="goal-detail-section goal-detail-steps">
+        <div class="goal-detail-section-heading"><div><p class="eyebrow">SMALL, FAITHFUL ACTIONS</p><h2>Steps</h2></div><span>${steps.filter((step) => step.done).length} of ${steps.length} complete</span></div>
+        ${steps.length ? `<div class="goal-detail-step-list">${steps.map((step, index) => `<label class="goal-detail-step ${step.done ? 'is-done' : ''}"><input class="step-check" type="checkbox" data-id="${escapeHTML(goal.id)}" data-step="${index}" ${step.done ? 'checked' : ''}><span>${escapeHTML(step.text)}</span></label>`).join('')}</div>` : '<p class="goal-detail-empty">Add a first step to make this goal easier to begin.</p>'}
+        <form class="subtask-form goal-detail-add-step" data-goal-id="${escapeHTML(goal.id)}"><input maxlength="120" aria-label="New action step" placeholder="One small next step..." required><select aria-label="Month for action step">${Array.from({ length: 12 }, (_, month) => `<option value="${month}" ${month === (goal.date ? dateFromKey(goal.date).getMonth() : new Date().getMonth()) ? 'selected' : ''}>${new Intl.DateTimeFormat(undefined, { month: 'long' }).format(new Date(2020, month, 1))}</option>`).join('')}</select><button class="button button-outline" type="submit">${iconSvg('plus')} Add step</button></form>
+      </section>
+      <section class="goal-detail-section goal-detail-reflection"><div class="goal-detail-section-heading"><div><p class="eyebrow">PAUSE AND NOTICE</p><h2>Reflection &amp; prayer</h2></div><button class="button button-outline" data-action="reflect" data-id="${escapeHTML(goal.id)}">${goal.reflection ? 'Edit reflection' : 'Add reflection'}</button></div>${goal.reflection ? `<p class="goal-detail-reflection-text">${escapeHTML(goal.reflection)}</p>` : '<p class="goal-detail-empty">Capture what you’re learning along the way.</p>'}</section>
+    </div>`;
+  page.classList.remove('hidden');
+  $('#app-layout').hidden = true;
+  document.body.classList.add('goal-detail-open');
 }
 
 function renderDashboard() {
@@ -482,10 +550,10 @@ function renderMonthCalendar() {
     const classes = ['calendar-cell', 'calendar-day'];
     if (key === dateKey(new Date())) classes.push('is-today');
     if (key === state.selectedDate) classes.push('is-selected');
-    cells.push(`<button class="${classes.join(' ')}" data-date="${key}">
-      <span class="day-number">${day}</span>${appointments.length ? `<span class="day-events">${appointments.slice(0, 2).map((goal) => `<span class="day-event">${escapeHTML(goal.title)}</span>`).join('')}${appointments.length > 2 ? `<span class="event-overflow">+${appointments.length - 2} more</span>` : ''}</span>` : ''}
+    cells.push(`<div class="${classes.join(' ')}">
+      <button class="day-select" data-date="${key}" aria-label="${escapeHTML(new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', year: 'numeric' }).format(date))}"><span class="day-number">${day}</span></button>${appointments.length ? `<span class="day-events">${appointments.slice(0, 2).map((goal) => `<button class="day-event" data-action="open-goal" data-id="${escapeHTML(goal.id)}">${escapeHTML(goal.title)}</button>`).join('')}${appointments.length > 2 ? `<span class="event-overflow">+${appointments.length - 2} more</span>` : ''}</span>` : ''}
       ${appointments.length ? `<span class="day-dots" aria-label="${appointments.length} goal${appointments.length === 1 ? '' : 's'}"><i></i>${appointments.length > 1 ? '<i></i>' : ''}${appointments.length > 2 ? '<i></i>' : ''}</span>` : ''}
-    </button>`);
+    </div>`);
   }
   while (cells.length % 7 !== 0) cells.push('<div class="calendar-cell calendar-blank" aria-hidden="true"></div>');
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => `<div class="weekday">${day}</div>`).join('');
@@ -517,7 +585,7 @@ function renderAgenda() {
   $('#agenda-date').textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(date);
   $('#agenda-count').textContent = `${goals.length} ${goals.length === 1 ? 'intention' : 'intentions'}`;
   $('#agenda-list').innerHTML = goals.length ? goals.map((goal) => `
-    <button class="agenda-item" data-action="edit" data-id="${escapeHTML(goal.id)}">
+    <button class="agenda-item" data-action="open-goal" data-id="${escapeHTML(goal.id)}">
       <span class="agenda-time-dot"></span><span class="agenda-item-copy"><strong>${escapeHTML(goal.title)}</strong><small>${escapeHTML(goal.where || 'Personal')} · ${goal.frequency === 'once' ? 'One-time milestone' : `${goal.frequency[0].toUpperCase()}${goal.frequency.slice(1)} habit`}</small></span><span class="agenda-progress">${goalProgress(goal)}%</span>
     </button>`).join('') : '<p class="agenda-empty">Nothing scheduled for this day. Let it be a day of rest, or add a milestone when you’re ready.</p>';
 }
@@ -561,6 +629,7 @@ function render() {
   $('#goal-count').textContent = state.goals.length;
   renderAchievements();
   renderView();
+  renderGoalDetail();
   renderDailyScripture();
 }
 
@@ -597,6 +666,34 @@ function openGoalDialog(goal = null) {
 
 function findGoal(id) {
   return state.goals.find((goal) => goal.id === id);
+}
+
+function goalIdFromLocation() {
+  const match = window.location.hash.match(/^#goal\/(.+)$/);
+  if (!match) return '';
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return '';
+  }
+}
+
+function openGoalDetail(id) {
+  if (!findGoal(id)) return;
+  state.goalDetailId = id;
+  window.history.pushState({ goalDetailId: id }, '', `${window.location.pathname}${window.location.search}#goal/${encodeURIComponent(id)}`);
+  renderGoalDetail();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function closeGoalDetail() {
+  if (state.goalDetailId && window.history.state?.goalDetailId === state.goalDetailId && goalIdFromLocation() === state.goalDetailId) {
+    window.history.back();
+    return;
+  }
+  state.goalDetailId = '';
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  render();
 }
 
 function createId() {
@@ -672,6 +769,10 @@ async function deleteGoal(id) {
   if (!goal || !window.confirm(`Delete “${goal.title}”? This cannot be undone.`)) return;
   state.goals = state.goals.filter((item) => item.id !== id);
   const saved = await persistGoals();
+  if (state.goalDetailId === id) {
+    state.goalDetailId = '';
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  }
   render();
   if (saved) showToast('Goal deleted.');
 }
@@ -1079,6 +1180,7 @@ async function enterApp(user) {
   if (!Array.isArray(badgeResult.badges)) throw new Error('Your badge progress could not be loaded.');
   state.goals = result.goals;
   state.badges = badgeResult.badges;
+  state.goalDetailId = goalIdFromLocation();
   $('#account-email').textContent = user.email;
   $('#auth-view').hidden = true;
   $('#app-layout').hidden = false;
@@ -1242,6 +1344,8 @@ function bindEvents() {
     const action = event.target.closest('[data-action]');
     if (action) {
       const { id } = action.dataset;
+      if (action.dataset.action === 'open-goal') openGoalDetail(id);
+      if (action.dataset.action === 'back-to-goals') closeGoalDetail();
       if (action.dataset.action === 'edit') openGoalDialog(findGoal(id));
       if (action.dataset.action === 'duplicate') duplicateGoal(id);
       if (action.dataset.action === 'delete') deleteGoal(id);
@@ -1336,6 +1440,10 @@ function bindEvents() {
       state.calendarMode = 'month';
     }
     renderCalendar();
+  });
+  window.addEventListener('popstate', () => {
+    state.goalDetailId = goalIdFromLocation();
+    render();
   });
 
   $('#export-button').addEventListener('click', () => {
