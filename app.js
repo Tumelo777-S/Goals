@@ -1416,8 +1416,6 @@ function bindEvents() {
   ['#filter-timeframe', '#filter-status', '#filter-where'].forEach((selector) => $(selector).addEventListener('change', renderAllGoals));
 
   document.addEventListener('click', (event) => {
-      if (action.dataset.action === 'show-goal-steps') openGoalSteps(id);
-      if (action.dataset.action === 'back-to-goal-overview') backToGoalOverview();
     if (event.target instanceof Element &&
         !event.target.closest('#sidebar, #mobile-menu') &&
         $('#sidebar').classList.contains('sidebar-open')) {
