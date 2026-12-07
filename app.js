@@ -1415,6 +1415,11 @@ function bindEvents() {
   $('#goal-search').addEventListener('input', renderAllGoals);
   ['#filter-timeframe', '#filter-status', '#filter-where'].forEach((selector) => $(selector).addEventListener('change', renderAllGoals));
 
+  $('#goal-detail-page').addEventListener('click', (event) => {
+    const stepsButton = event.target.closest('[data-action="show-goal-steps"]');
+    if (stepsButton) openGoalSteps(stepsButton.dataset.id);
+  });
+
   document.addEventListener('click', (event) => {
     if (event.target instanceof Element &&
         !event.target.closest('#sidebar, #mobile-menu') &&
@@ -1436,7 +1441,6 @@ function bindEvents() {
       const { id } = action.dataset;
       if (action.dataset.action === 'open-goal') openGoalDetail(id);
       if (action.dataset.action === 'back-to-goals') closeGoalDetail();
-      if (action.dataset.action === 'show-goal-steps') openGoalSteps(id);
       if (action.dataset.action === 'back-to-goal-overview') backToGoalOverview();
       if (action.dataset.action === 'edit') openGoalDialog(findGoal(id));
       if (action.dataset.action === 'duplicate') duplicateGoal(id);
