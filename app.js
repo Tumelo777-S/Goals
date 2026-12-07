@@ -369,7 +369,7 @@ function renderGoalCard(goal) {
   const progress = goalProgress(goal);
   if (state.view === 'goals') {
     const reference = scriptureReference(goal);
-    return `<article class="goal-card goal-card-summary">
+    return `<article class="goal-card goal-card-summary" data-goal-card-id="${escapeHTML(goal.id)}">
       <button class="goal-summary-open" data-action="open-goal" data-id="${escapeHTML(goal.id)}" aria-label="View ${escapeHTML(goal.title)}">
         <strong class="goal-summary-title">${escapeHTML(goal.title)}</strong>
         <span class="goal-summary-progress"><span>Progress</span><strong>${progress}%</strong></span>
@@ -404,7 +404,7 @@ function renderGoalCard(goal) {
   const reference = scriptureReference(goal);
   const words = scriptureWords(goal);
   const scripture = reference || words ? `<div class="goal-scripture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.75h10a1 1 0 0 1 1 1V21l-6-4-6 4V5.75a1 1 0 0 1 1-1Z"></path></svg><div class="goal-scripture-copy">${reference ? `<strong>${escapeHTML(reference)}</strong>` : ''}${words ? `<span>${escapeHTML(words)}</span>` : ''}</div></div>` : '';
-  return `<article class="goal-card">
+  return `<article class="goal-card" data-goal-card-id="${escapeHTML(goal.id)}">
     <div class="goal-card-top"><div class="goal-card-tags">${goal.where ? `<span class="where-tag">${escapeHTML(goal.where)}</span>` : ''}<span class="goal-tag ${goal.timeframe === 'year' ? 'tag-year' : 'tag-month'}">${goal.timeframe === 'year' ? 'YEARLY' : 'THIS MONTH'}${goal.quarter ? ` · ${escapeHTML(goal.quarter)}` : ''}</span></div><div class="goal-card-tools"><span class="goal-date">${goal.date ? `${iconSvg('clock')}${escapeHTML(new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dateFromKey(goal.date)))}` : 'No date'}</span><span class="progress-ring" style="--progress:${progress * 3.6}deg" role="img" aria-label="${progress}% complete"><span>${progress}</span></span><button class="more-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="Goal actions">${iconSvg('more')}</button></div></div>
     <button class="goal-title-button" data-action="open-goal" data-id="${escapeHTML(goal.id)}"><h3>${escapeHTML(goal.title)}</h3></button>
     ${goal.what ? `<p class="goal-what">${escapeHTML(goal.what)}</p>` : ''}
@@ -1428,6 +1428,12 @@ function bindEvents() {
       $('#export-button').setAttribute('aria-expanded', 'false');
     }
     const action = event.target.closest('[data-action]');
+    const goalCard = event.target.closest('.goal-card[data-goal-card-id]');
+    if (!action && goalCard &&
+        !event.target.closest('button, input, select, textarea, a, label, form, [role="button"], [role="checkbox"]')) {
+      openGoalDetail(goalCard.dataset.goalCardId);
+      return;
+    }
     if (action) {
       const { id } = action.dataset;
       if (action.dataset.action === 'open-goal') openGoalDetail(id);
