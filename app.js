@@ -636,9 +636,36 @@ function renderAllGoals() {
       (where === 'all' || goal.where === where);
   }));
   $('#list-summary').textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}${query || timeframe !== 'all' || status !== 'all' || where !== 'all' ? ' match your filters' : ' in your blueprint'}`;
-  $('#all-goals').innerHTML = goals.length
-    ? goals.map(renderGoalCard).join('')
-    : `<div class="empty-state"><span>${iconSvg('search')}</span><h3>Nothing found in this space.</h3><p>Try another search or filter.</p></div>`;
+  if (!goals.length) {
+    $('#all-goals').innerHTML = `<div class="empty-state"><span>${iconSvg('search')}</span><h3>Nothing found in this space.</h3><p>Try another search or filter.</p></div>`;
+    return;
+  }
+
+  const groups = new Map();
+  goals.forEach((goal) => {
+    const area = String(goal.where || '').trim() || 'Uncategorized';
+    if (!groups.has(area)) groups.set(area, []);
+    groups.get(area).push(goal);
+  });
+  const categoryOrder = ['Career', 'Desires', 'Seek and Delight in the Lord'];
+  const sortedGroups = [...groups.entries()].sort(([first], [second]) => {
+    const firstIndex = categoryOrder.indexOf(first);
+    const secondIndex = categoryOrder.indexOf(second);
+    if (firstIndex !== -1 || secondIndex !== -1) {
+      if (firstIndex === -1) return 1;
+      if (secondIndex === -1) return -1;
+      return firstIndex - secondIndex;
+    }
+    return first.localeCompare(second);
+  });
+  $('#all-goals').innerHTML = sortedGroups.map(([area, categoryGoals], index) => `
+    <section class="goal-category-group" aria-labelledby="goal-category-heading-${index}">
+      <div class="goal-category-heading">
+        <h2 id="goal-category-heading-${index}">${escapeHTML(area)}</h2>
+        <span class="goal-category-count">${categoryGoals.length} ${categoryGoals.length === 1 ? 'goal' : 'goals'}</span>
+      </div>
+      <div class="goal-grid">${categoryGoals.map(renderGoalCard).join('')}</div>
+    </section>`).join('');
 }
 
 function renderMonthCalendar() {
