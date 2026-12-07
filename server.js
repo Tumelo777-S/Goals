@@ -75,6 +75,7 @@ const goalSchema = z.object({
   timeframe: z.enum(['month', 'year']),
   quarter: z.enum(['', 'Q1', 'Q2', 'Q3', 'Q4']).default(''),
   what: z.string().max(4000).default(''),
+  description: z.string().max(4000).default(''),
   date: z.string().refine(isValidDate, 'must be a valid YYYY-MM-DD date'),
   frequency: z.enum(frequencies),
   why: z.string().max(4000).default(''),

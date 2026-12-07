@@ -530,6 +530,10 @@ function renderGoalDetail() {
         <h2 class="goal-detail-card-heading" id="goal-why-heading">Why?</h2>
         <div class="goal-detail-card">${whyPoints.length ? `<ul class="goal-detail-why-list">${whyPoints.map((point) => `<li>${escapeHTML(point)}</li>`).join('')}</ul>` : '<p class="goal-detail-empty">Add a reason for this goal.</p>'}</div>
       </section>
+      ${goal.description ? `<section class="goal-detail-item" aria-labelledby="goal-description-heading">
+        <h2 class="goal-detail-card-heading" id="goal-description-heading">Description</h2>
+        <div class="goal-detail-card"><p class="goal-detail-description">${escapeHTML(goal.description)}</p></div>
+      </section>` : ''}
       <section class="goal-detail-item" aria-labelledby="goal-where-heading">
         <h2 class="goal-detail-card-heading" id="goal-where-heading">Where?</h2>
         <div class="goal-detail-card"><p class="goal-detail-where">${escapeHTML(goal.where || 'Not specified')}</p></div>
@@ -772,6 +776,7 @@ function openGoalDialog(goal = null) {
   $('#dialog-title').textContent = goal ? 'Edit your goal' : 'Create a goal';
   $('#save-goal').textContent = goal ? 'Save changes' : 'Save goal';
   $('#goal-title').value = goal?.title || '';
+  $('#goal-description').value = goal?.description || '';
   $('#goal-timeframe').value = goal?.timeframe || (state.focus === 'year' ? 'year' : 'month');
   $('#goal-quarter').value = goal?.quarter || '';
   $('#goal-date').value = goal?.date || dateKey(new Date());
@@ -887,6 +892,7 @@ async function saveGoalFromForm(event) {
     timeframe: $('#goal-timeframe').value,
     quarter: $('#goal-quarter').value,
     what: previous?.what || '',
+    description: $('#goal-description').value.trim(),
     date: $('#goal-date').value,
     frequency: $('#goal-frequency').value,
     why: $('#goal-why').value.trim(),
@@ -1049,6 +1055,7 @@ function validateImportedGoals(records) {
       timeframe: item.timeframe,
       quarter: typeof item.quarter === 'string' ? item.quarter : '',
       what: typeof item.what === 'string' ? item.what : '',
+      description: typeof item.description === 'string' ? item.description : '',
       date: typeof item.date === 'string' ? item.date : '',
       frequency: item.frequency,
       why: typeof item.why === 'string' ? item.why : '',
@@ -1089,6 +1096,7 @@ function goalExportRows(goal) {
   const scripture = [scriptureReference(goal), scriptureWords(goal)].filter(Boolean).join('\n');
   return [
     ['When', [timeframe, goal.date ? new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(dateFromKey(goal.date)) : '', goal.status || 'Not Started', `${goalProgress(goal)}% complete`].filter(Boolean).join(' · ')],
+    ['Description', goal.description],
     ['Why?', goal.why],
     ['Where?', goal.where],
     ['Vision', vision],

@@ -47,6 +47,7 @@ test('accounts only read and update their own goals', async () => {
     timeframe: 'month',
     quarter: '',
     what: 'Plant seeds',
+    description: 'Grow vegetables in raised beds.',
     date: '2026-12-12',
     frequency: 'once',
     why: 'Practice patience',
@@ -118,6 +119,7 @@ test('accounts only read and update their own goals', async () => {
   assert.equal(firstGoals.body.goals[0].scriptureChapter, '3');
   assert.equal(firstGoals.body.goals[0].scriptureVerse, '16');
   assert.equal(firstGoals.body.goals[0].scriptureText, 'For God so loved the world.');
+  assert.equal(firstGoals.body.goals[0].description, 'Grow vegetables in raised beds.');
 
   const signedOut = await firstUser
     .post('/api/auth/logout')
