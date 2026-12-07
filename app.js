@@ -1449,7 +1449,8 @@ function bindEvents() {
         if (!form.classList.contains('hidden')) $('input', form).focus();
       }
       if (action.dataset.action === 'menu') {
-        const menu = $(`[data-menu="${CSS.escape(id)}"]`);
+        const menuScope = action.closest('.goal-detail-actions, .goal-card');
+        const menu = menuScope.querySelector(`[data-menu="${CSS.escape(id)}"]`);
         menu.classList.toggle('hidden');
       }
       if (action.dataset.action !== 'menu') $$('.goal-menu').forEach((menu) => menu.classList.add('hidden'));
