@@ -492,7 +492,7 @@ function renderGoalDetail() {
     <div class="goal-detail-header">
       <button class="button button-quiet" data-action="${state.goalDetailPage === 'steps' ? 'back-to-goal-overview' : 'back-to-goals'}">${iconSvg('chevron-left')} ${state.goalDetailPage === 'steps' ? 'Goal overview' : 'Back'}</button>
       <div class="goal-detail-actions">
-        ${state.goalDetailPage === 'overview' ? `<button class="button button-outline goal-steps-nav-button" data-action="show-goal-steps" data-id="${escapeHTML(goal.id)}">Steps and Reflection ${iconSvg('arrow-right')}</button>` : ''}
+        ${state.goalDetailPage === 'overview' ? `<a class="button button-outline goal-steps-nav-button" href="${escapeHTML(goalLocation(goal.id, 'steps'))}">Steps and Reflection ${iconSvg('arrow-right')}</a>` : ''}
         <button class="button button-outline" data-action="edit" data-id="${escapeHTML(goal.id)}">Edit goal</button>
         ${goal.status !== 'Completed' ? `<button class="button button-primary" data-action="complete" data-id="${escapeHTML(goal.id)}">${iconSvg('check')} Complete</button>` : ''}
         <button class="icon-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="More goal actions">${iconSvg('more')}</button>
@@ -1415,11 +1415,6 @@ function bindEvents() {
   $('#goal-search').addEventListener('input', renderAllGoals);
   ['#filter-timeframe', '#filter-status', '#filter-where'].forEach((selector) => $(selector).addEventListener('change', renderAllGoals));
 
-  $('#goal-detail-page').addEventListener('click', (event) => {
-    const stepsButton = event.target.closest('[data-action="show-goal-steps"]');
-    if (stepsButton) openGoalSteps(stepsButton.dataset.id);
-  });
-
   document.addEventListener('click', (event) => {
     if (event.target instanceof Element &&
         !event.target.closest('#sidebar, #mobile-menu') &&
@@ -1538,12 +1533,14 @@ function bindEvents() {
     }
     renderCalendar();
   });
-  window.addEventListener('popstate', () => {
+  const renderGoalRoute = () => {
     const goalRoute = goalRouteFromLocation();
     state.goalDetailId = goalRoute.id;
     state.goalDetailPage = goalRoute.page;
     render();
-  });
+  };
+  window.addEventListener('popstate', renderGoalRoute);
+  window.addEventListener('hashchange', renderGoalRoute);
 
   $('#export-button').addEventListener('click', () => {
     const menu = $('#export-menu');
