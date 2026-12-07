@@ -450,9 +450,9 @@ function renderGoalDetail() {
         ${goal.status !== 'Completed' ? `<button class="button button-primary" data-action="complete" data-id="${escapeHTML(goal.id)}">${iconSvg('check')} Complete</button>` : ''}
         <button class="icon-button" data-action="menu" data-id="${escapeHTML(goal.id)}" aria-label="More goal actions">${iconSvg('more')}</button>
         <div class="goal-menu hidden" data-menu="${escapeHTML(goal.id)}"><button data-action="duplicate" data-id="${escapeHTML(goal.id)}">Duplicate</button><button data-action="delete" data-id="${escapeHTML(goal.id)}">Delete</button></div>
-        <button class="button button-outline goal-detail-steps-nav" data-action="show-goal-steps" type="button">Steps ${iconSvg('arrow-right')}</button>
       </div>
     </div>
+    <div class="goal-detail-subnav"><button class="button goal-detail-steps-nav" data-action="show-goal-steps" type="button">Steps ${iconSvg('arrow-right')}</button></div>
     <div class="goal-detail-content">
       <div class="goal-detail-columns">
         <section class="goal-detail-panel goal-detail-overview" aria-label="Goal overview">
