@@ -383,6 +383,45 @@ function renderAchievements() {
   }).join('');
 }
 
+function sendAppNotification(title, body) {
+  if (window.rootedDesktop?.notify) {
+    window.rootedDesktop.notify(title, body).catch((error) => console.error('Desktop notification failed:', error));
+    return;
+  }
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    new Notification(title, { body, icon: '/favicon.ico' });
+  } catch (error) {
+    console.error('Browser notification failed:', error);
+  }
+}
+
+function scheduleGoalReminders() {
+  const today = dateKey(new Date());
+  const dueSoon = state.goals.filter((goal) => {
+    if (!goal.date || goal.status === 'Completed') return false;
+    const target = dateFromKey(goal.date);
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const days = Math.round((target.getTime() - start.getTime()) / 86400000);
+    return days >= 0 && days <= 7;
+  });
+  dueSoon.forEach((goal) => {
+    const key = `rooted-reminder:${goal.id}:${goal.date}:${today}`;
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, 'sent');
+    sendAppNotification('Goal reminder', `${goal.title} is due by ${goal.date}.`);
+  });
+}
+
+function initializeNotifications() {
+  if (!window.rootedDesktop?.notify && 'Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => undefined);
+  }
+  scheduleGoalReminders();
+  window.setInterval(scheduleGoalReminders, 30 * 60 * 1000);
+}
+
 function celebrateMilestone(previousProgress, message) {
   const currentProgress = growthProgress();
   const newlyEarned = currentProgress.badges.flatMap((badge) => {
@@ -394,6 +433,7 @@ function celebrateMilestone(previousProgress, message) {
   const earnedBadges = newlyEarned.length
     ? ` Badge milestone unlocked: ${newlyEarned.join(', ')}!`
     : '';
+  newlyEarned.forEach((badgeName) => sendAppNotification('Badge earned', badgeName));
   showToast(`${message} +${currentProgress.points - previousProgress.points} growth points.${earnedBadges}`);
 }
 
@@ -422,6 +462,15 @@ function openBadgeDetails(id) {
       ? `<ol>${badge.milestones.filter((milestone) => milestone.unlockedAt).map((milestone) => `<li><span>Tier ${milestone.tier}</span>${milestone.baseline ? '<span>Earned before tracking</span>' : `<time datetime="${escapeHTML(milestone.unlockedAt)}">${escapeHTML(new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(milestone.unlockedAt)))}</time>`}</li>`).join('')}</ol>`
       : '<p>No milestones unlocked yet. Keep taking small steps.</p>'}</section>`;
   badgeDialog.showModal();
+}
+
+function goalCategory(goal) {
+  const category = String(goal?.category || '').trim();
+  if (category) return category;
+  const legacyWhere = String(goal?.where || '').trim();
+  return ['Career', 'Desires', 'Seek and Delight in the Lord'].includes(legacyWhere)
+    ? legacyWhere
+    : '';
 }
 
 function renderGoalCard(goal) {
@@ -534,6 +583,10 @@ function renderGoalDetail() {
         <h2 class="goal-detail-card-heading" id="goal-description-heading">Description</h2>
         <div class="goal-detail-card"><p class="goal-detail-description">${escapeHTML(goal.description)}</p></div>
       </section>` : ''}
+      ${goalCategory(goal) ? `<section class="goal-detail-item" aria-labelledby="goal-category-heading">
+        <h2 class="goal-detail-card-heading" id="goal-category-heading">Category</h2>
+        <div class="goal-detail-card"><p class="goal-detail-category">${escapeHTML(goalCategory(goal))}</p></div>
+      </section>` : ''}
       <section class="goal-detail-item" aria-labelledby="goal-where-heading">
         <h2 class="goal-detail-card-heading" id="goal-where-heading">Where?</h2>
         <div class="goal-detail-card"><p class="goal-detail-where">${escapeHTML(goal.where || 'Not specified')}</p></div>
@@ -615,11 +668,11 @@ function renderDashboard() {
 function renderFilters() {
   const select = $('#filter-where');
   const current = select.value;
-  const areas = [...new Set(state.goals.map((goal) => String(goal.where || '').trim()).filter(Boolean))].sort();
-  select.innerHTML = '<option value="all">All areas</option>' + areas.map((area) =>
-    `<option value="${escapeHTML(area)}">${escapeHTML(area)}</option>`
+  const locations = [...new Set(state.goals.map((goal) => String(goal.where || '').trim()).filter(Boolean))].sort();
+  select.innerHTML = '<option value="all">All locations</option>' + locations.map((location) =>
+    `<option value="${escapeHTML(location)}">${escapeHTML(location)}</option>`
   ).join('');
-  select.value = areas.includes(current) ? current : 'all';
+  select.value = locations.includes(current) ? current : 'all';
 }
 
 function renderAllGoals() {
@@ -627,15 +680,17 @@ function renderAllGoals() {
   const query = $('#goal-search').value.trim().toLowerCase();
   const timeframe = $('#filter-timeframe').value;
   const status = $('#filter-status').value;
+  const category = $('#filter-category').value;
   const where = $('#filter-where').value;
   const goals = sortedGoals(state.goals.filter((goal) => {
-    const searchText = [goal.title, goal.why, goal.where, goal.scriptureBook, goal.scriptureChapter, goal.scriptureVerse, scriptureWords(goal)].join(' ').toLowerCase();
+    const searchText = [goal.title, goal.why, goalCategory(goal), goal.where, goal.scriptureBook, goal.scriptureChapter, goal.scriptureVerse, scriptureWords(goal)].join(' ').toLowerCase();
     return (!query || searchText.includes(query)) &&
       (timeframe === 'all' || goal.timeframe === timeframe) &&
       (status === 'all' || goal.status === status) &&
+      (category === 'all' || goalCategory(goal) === category) &&
       (where === 'all' || goal.where === where);
   }));
-  $('#list-summary').textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}${query || timeframe !== 'all' || status !== 'all' || where !== 'all' ? ' match your filters' : ' in your blueprint'}`;
+  $('#list-summary').textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}${query || timeframe !== 'all' || status !== 'all' || category !== 'all' || where !== 'all' ? ' match your filters' : ' in your blueprint'}`;
   if (!goals.length) {
     $('#all-goals').innerHTML = `<div class="empty-state"><span>${iconSvg('search')}</span><h3>Nothing found in this space.</h3><p>Try another search or filter.</p></div>`;
     return;
@@ -643,9 +698,9 @@ function renderAllGoals() {
 
   const groups = new Map();
   goals.forEach((goal) => {
-    const area = String(goal.where || '').trim() || 'Uncategorized';
-    if (!groups.has(area)) groups.set(area, []);
-    groups.get(area).push(goal);
+    const categoryName = goalCategory(goal) || 'Uncategorized';
+    if (!groups.has(categoryName)) groups.set(categoryName, []);
+    groups.get(categoryName).push(goal);
   });
   const categoryOrder = ['Career', 'Desires', 'Seek and Delight in the Lord'];
   const sortedGroups = [...groups.entries()].sort(([first], [second]) => {
@@ -795,6 +850,7 @@ function openGoalDialog(goal = null) {
   renderVisionDraft();
   $('.advanced-fields').open = Boolean(goal && (
     goal.quarter || goal.frequency !== 'once' || goal.where ||
+    goal.category ||
     goal.scriptureBook || goal.scriptureChapter || goal.scriptureVerse || goal.scriptureText || goal.scripture ||
     goal.vision?.length ||
     goal.status !== 'Not Started' || goalProgress(goal) > 0
@@ -809,6 +865,7 @@ function openGoalDialog(goal = null) {
   $('#goal-date').value = goal?.date || dateKey(new Date());
   $('#goal-frequency').value = goal?.frequency || 'once';
   $('#goal-why').value = goal?.why || '';
+  $('#goal-category').value = goalCategory(goal);
   $('#goal-where').value = goal?.where || '';
   $('#goal-scripture-book').value = goal?.scriptureBook || '';
   $('#goal-scripture-chapter').value = goal?.scriptureChapter || '';
@@ -923,6 +980,7 @@ async function saveGoalFromForm(event) {
     date: $('#goal-date').value,
     frequency: $('#goal-frequency').value,
     why: $('#goal-why').value.trim(),
+    category: $('#goal-category').value,
     where: $('#goal-where').value.trim(),
     scripture: '',
     scriptureBook: $('#goal-scripture-book').value.trim(),
@@ -1125,6 +1183,7 @@ function goalExportRows(goal) {
     ['When', [timeframe, goal.date ? new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(dateFromKey(goal.date)) : '', goal.status || 'Not Started', `${goalProgress(goal)}% complete`].filter(Boolean).join(' · ')],
     ['Description', goal.description],
     ['Why?', goal.why],
+    ['Category', goalCategory(goal)],
     ['Where?', goal.where],
     ['Vision', vision],
     ['Frequency', goal.frequency],
@@ -1244,7 +1303,7 @@ function categoryFileSlug(category) {
 async function downloadCategoryPdfs(goals) {
   const categories = new Map();
   goals.forEach((goal) => {
-    const category = String(goal.where || '').trim() || 'Uncategorized';
+    const category = goalCategory(goal) || 'Uncategorized';
     if (!categories.has(category)) categories.set(category, []);
     categories.get(category).push(goal);
   });
@@ -1535,6 +1594,7 @@ async function enterApp(user) {
   $('#auth-view').hidden = true;
   $('#app-layout').hidden = false;
   render();
+  initializeNotifications();
 
   const banner = $('#legacy-import-banner');
   try {
@@ -1684,7 +1744,7 @@ function bindEvents() {
     $('#progress-value').textContent = `${event.target.value}%`;
   });
   $('#goal-search').addEventListener('input', renderAllGoals);
-  ['#filter-timeframe', '#filter-status', '#filter-where'].forEach((selector) => $(selector).addEventListener('change', renderAllGoals));
+  ['#filter-timeframe', '#filter-status', '#filter-category', '#filter-where'].forEach((selector) => $(selector).addEventListener('change', renderAllGoals));
 
   document.addEventListener('click', (event) => {
     if (event.target instanceof Element &&
@@ -1841,6 +1901,7 @@ function bindEvents() {
     $('#goal-search').value = '';
     $('#filter-timeframe').value = 'all';
     $('#filter-status').value = 'all';
+    $('#filter-category').value = 'all';
     $('#filter-where').value = 'all';
     changeView('goals');
     window.setTimeout(() => window.print(), 100);

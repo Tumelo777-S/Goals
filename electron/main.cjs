@@ -1,6 +1,6 @@
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Notification, ipcMain, shell } = require('electron');
 const { createLocalApi } = require('./local-api.cjs');
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -11,6 +11,15 @@ if (!gotSingleInstanceLock) {
   const localApi = createLocalApi(path.join(app.getPath('userData'), 'rooted-data.json'));
 
   ipcMain.handle('rooted:api-request', (_event, request) => localApi(request));
+  ipcMain.handle('rooted:notify', (_event, payload) => {
+    if (!Notification.isSupported()) return false;
+    const notification = new Notification({
+      title: String(payload?.title || 'Rooted'),
+      body: String(payload?.body || ''),
+    });
+    notification.show();
+    return true;
+  });
 
   async function createWindow() {
     const indexPath = path.join(__dirname, '..', 'dist', 'index.html');

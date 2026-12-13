@@ -79,6 +79,7 @@ const goalSchema = z.object({
   date: z.string().refine(isValidDate, 'must be a valid YYYY-MM-DD date'),
   frequency: z.enum(frequencies),
   why: z.string().max(4000).default(''),
+  category: z.enum(['', 'Career', 'Desires', 'Seek and Delight in the Lord']).default(''),
   where: z.string().max(120).default(''),
   scripture: z.string().max(8000).default(''),
   scriptureBook: z.string().max(60).default(''),
